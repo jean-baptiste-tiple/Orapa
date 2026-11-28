@@ -32,7 +32,7 @@ Sans la fonction serveur, le jeu passe en mode test local : ouvre http://localho
 ## Mettre en ligne (Vercel + Upstash Redis)
 
 1. Importer le dépôt dans Vercel : framework « Other », sans commande de build. Chaque push redéploie.
-2. Dans le projet Vercel, onglet **Storage** → **Upstash** (Redis, offre gratuite) → créer la base et la connecter au projet. Vercel ajoute seul les variables `KV_REST_API_URL` et `KV_REST_API_TOKEN` (ou `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`, les deux sont reconnues).
+2. Dans le projet Vercel, onglet **Storage** → **Upstash** (Redis, offre gratuite) → créer la base et la connecter au projet. Vercel ajoute seul les variables `STORAGE_KV_REST_API_URL` et `STORAGE_KV_REST_API_TOKEN` (les noms sans préfixe `KV_REST_API_*` ou `UPSTASH_REDIS_REST_*` sont aussi reconnus).
 3. Redéployer une fois pour que la fonction voie ces variables. Vérification : `https://<ton-site>/api/game?health=1` doit renvoyer `{"ok":true}`.
 
 Consommation : environ 3 commandes Redis par seconde et par joueur connecté, soit à peu près 20 000 commandes par heure de jeu à deux. Le quota gratuit d'Upstash est compté en commandes par mois : vérifier le chiffre actuel dans son tableau de bord.

@@ -6,8 +6,10 @@
 // ou au nom de l'autre joueur. Les cartes ne transitent jamais (seulement questions et réponses).
 import { derive } from '../src/engine.js';
 
-const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+// Noms posés par l'intégration Upstash de Vercel : avec ou sans préfixe (ici « STORAGE_ »).
+const env = (...names) => names.map(n => process.env[n]).find(Boolean);
+const URL_ = env('STORAGE_KV_REST_API_URL', 'KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL');
+const TOKEN = env('STORAGE_KV_REST_API_TOKEN', 'KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN');
 const TTL = 60 * 60 * 24; // une partie s'efface 24 h après le dernier coup
 const PRESENCE_MS = 6000;
 
