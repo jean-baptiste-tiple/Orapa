@@ -3,7 +3,7 @@
 // Les deux navigateurs tiennent le même journal d'événements ; l'état de la partie en est déduit (engine.derive).
 import {
   W, H, DEF, ENTRIES, activeDefs, shape, pieceCells, inside, grid, canPlace, trace, probe, checkMap,
-  randomMap, sameMap, canonical, derive, other, auditAnswers, cellName, COLOR_NAME, MIX_TABLE, ALL_RESULTS,
+  randomMap, sameMap, canonical, derive, other, auditAnswers, cellName, COLOR_NAME, MIX_TABLE,
 } from './engine.js';
 import { connect, detectOnline } from './net.js';
 
@@ -390,9 +390,22 @@ function questions() {
   });
   return out;
 }
-function legendHtml() {
-  const names = ALL_RESULTS.filter(n => n !== 'absorbé' || rec.ext.K);
-  return `<div class="legend" aria-label="Couleurs possibles">${names.map(n => `<span>${sw(n)}${n}</span>`).join('')}</div>`;
+// Aide-mémoire permanent des mélanges : pièces touchées → couleur du rayon.
+// La case de la réponse survolée dans l'historique est mise en évidence.
+const PIECE_SW = { R: '#ef3b4f', Y: '#f7c21b', B: '#2f6fe8', W: '#ffffff' };
+function legendHtml(hlColor) {
+  const pc = k => `<span class="pc" style="background:${PIECE_SW[k]}" title="${COLOR_NAME[k]}"></span>`;
+  const cells = [];
+  for (const [k, [base, light]] of Object.entries(MIX_TABLE)) {
+    cells.push([k ? k.split('').map(pc).join('') : '<span class="muted">rien</span>', base]);
+    cells.push([k.split('').map(pc).join('') + pc('W'), light]);
+  }
+  const extra = [rec.ext.T && `<span>${miniSvg('T', 0, 0, 22, 14)} transparente : dévie sans colorer</span>`,
+    rec.ext.K && `<span>${miniSvg('K', 0, 0, 22, 14)} noire : ${sw('absorbé')} absorbé, rien ne ressort</span>`].filter(Boolean).join('');
+  return `<div class="mixbox" aria-label="Couleurs du rayon selon les pièces touchées">
+    <div class="mixes">${cells.map(([ins, res]) => `<div class="mix ${hlColor === res ? 'on' : ''}"><span class="ins">${ins}</span><span class="arrow">→</span>${sw(res)}<b>${res}</b></div>`).join('')}</div>
+    ${extra ? `<div class="mixextra">${extra}</div>` : ''}
+  </div>`;
 }
 function renderGame() {
   const st = derive(rec.log), role = rec.role;
@@ -437,7 +450,7 @@ function renderGame() {
       ${boardSvg({ id: 'opp', aria: `Grille de ${rec.opp}`, marks: rec.marks, labels: myLabels, hlLabels, clickLabels: myTurn && UI.mode === 'ray' && !UI.sel,
         ghost: ghostFor(rec.hyp, 'opp'), cellHl: probeHover, probes: mine.filter(q => q.kind === 'probe' && q.a).map(q => ({ x: q.x, y: q.y, color: q.a.color })),
         under: reveal ? piecesSvg(reveal, { ghostly: true }) : '', over: piecesSvg(rec.hyp, { opacity: .92 }) })}
-      ${legendHtml()}
+      ${legendHtml(hlQ && hlQ.a ? hlQ.a.color : null)}
       <div class="actions">
         <button class="action" data-mode="ray" aria-pressed="${myTurn && UI.mode === 'ray'}" ${myTurn && !st.pending ? '' : 'disabled'}>${ICON.ray}<span><b>Envoyer un rayon</b><small>Depuis un repère du bord</small></span></button>
         <button class="action" data-mode="probe" aria-pressed="${myTurn && UI.mode === 'probe'}" ${myTurn && !st.pending ? '' : 'disabled'}>${ICON.probe}<span><b>Sonder une case</b><small>Savoir ce qu'il y a dessous</small></span></button>
