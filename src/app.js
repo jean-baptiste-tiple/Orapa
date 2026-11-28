@@ -218,8 +218,9 @@ function boardSvg(o) {
     const fill = info ? labelFill(info.color) : 'var(--lbl)', tc = info ? labelTxt(info.color) : 'var(--lbltext)';
     s += `<g class="lbl ${o.clickLabels ? 'click' : ''}" data-label="${e.label}" ${o.clickLabels ? `tabindex="0" role="button" aria-label="Envoyer un rayon depuis ${e.label}"` : ''}>`;
     s += `<rect x="${x - 14}" y="${y - 13}" width="28" height="26" rx="6" fill="${fill}" stroke="${hl ? 'var(--fg)' : info ? 'var(--casing)' : 'var(--line)'}" stroke-width="${hl ? 3 : 1}" ${info && info.color === 'incolore' ? 'stroke-dasharray="3 2"' : ''}/>`;
-    s += `<text x="${x}" y="${y + (info && info.nums.length ? -1 : 4.5)}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="${info && info.nums.length ? 10.5 : 12}" font-weight="700" fill="${tc}">${e.label}</text>`;
-    if (info && info.nums.length) s += `<text x="${x}" y="${y + 9.5}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="7.5" fill="${tc}">${info.nums.map(n => '#' + n).join(' ')}</text>`;
+    s += `<text x="${x}" y="${y + (info ? -1 : 4.5)}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="${info ? 10.5 : 12}" font-weight="700" fill="${tc}">${e.label}</text>`;
+    // Flèche : vers la grille = le rayon est entré ici ; vers l'extérieur = il est ressorti ici ; double = les deux.
+    if (info) { const a = ARROWS[e.side]; s += `<text x="${x}" y="${y + 10}" text-anchor="middle" font-size="9" font-weight="700" fill="${tc}">${info.in && info.out ? a.both : info.in ? a.in : a.out}</text>`; }
     s += '</g>';
   }
   if (o.ghost) {
@@ -237,6 +238,7 @@ function miniSvg(id, rot = 0, flip = 0, vw = 64, vh = 40) {
   const ox = (vw - w * k) / 2, oy = (vh - h * k) / 2, col = DEF[id].color;
   return `<svg viewBox="0 0 ${vw} ${vh}" aria-hidden="true">${cells.map(c => `<polygon points="${poly(ox + c.x * k, oy + c.y * k, k, c.s)}" fill="${FILLC[col]}" stroke="${STROKEC[col]}" stroke-width=".7" ${col === 'T' ? 'stroke-dasharray="2 1.5"' : ''}/>`).join('')}</svg>`;
 }
+const ARROWS = { T: { in: '↓', out: '↑', both: '↕' }, B: { in: '↑', out: '↓', both: '↕' }, L: { in: '→', out: '←', both: '↔' }, R: { in: '←', out: '→', both: '↔' } };
 const tok = (label, color) => color
   ? `<span class="tok" style="background:${labelFill(color)};color:${labelTxt(color)};${color === 'incolore' ? 'border-style:dashed;border-color:var(--fg)' : 'border-color:var(--casing)'}">${label}</span>`
   : `<span class="tok">${label}</span>`;
@@ -264,6 +266,7 @@ function render() {
   $('#where').innerHTML = statusHtml(ph);
   ({ welcome: renderWelcome, full: renderFull, join: renderJoin, setup: renderSetup, game: renderGame })[ph]();
   renderRules();
+  hideTip();
   $('#soundBtn').textContent = prefs.sound === false ? 'Son coupé' : 'Son activé';
   turnSignal(ph);
 }
@@ -350,8 +353,8 @@ function renderSetup() {
     [chk.touching.size === 0, chk.touching.size ? 'Deux pièces se collent par une face droite' : 'Aucune pièce collée à une autre'],
     [rec.mine.length > 0 && chk.hidden.length === 0, chk.hidden.length ? 'Une pièce est cachée derrière une autre' : 'Chaque pièce peut être touchée par un rayon']];
   const test = UI.testShot ? trace(grid(rec.mine), UI.testShot) : null;
-  const L = test ? { [UI.testShot]: { color: test.color, nums: [] } } : null;
-  if (test && test.exit) L[test.exit] = { color: test.color, nums: [] };
+  const L = test ? { [UI.testShot]: { color: test.color, in: true, out: test.exit === UI.testShot } } : null;
+  if (test && test.exit && test.exit !== UI.testShot) L[test.exit] = { color: test.color, out: true };
   let readyTxt = 'Ma carte est prête';
   if (locked) readyTxt = rec.oppReady ? `La partie démarre ${dots}` : `${rec.opp ? opp() + ' finit sa carte' : 'En attente de ton adversaire'} ${dots}`;
   $('#app').innerHTML = `${inviteHtml()}
@@ -376,9 +379,9 @@ function renderSetup() {
 }
 function histItem(s) {
   const cls = UI.hl === s.n ? 'hl' : '';
-  if (!s.a) return `<li data-n="${s.n}" class="${cls}"><span class="n">#${s.n}</span>${s.kind === 'ray' ? tok(s.entry) : `<span class="cname">Case</span>${tok(cellName(s.x, s.y))}`}<span class="arrow">→</span><span class="muted">en attente ${dots}</span></li>`;
-  if (s.kind === 'probe') return `<li data-n="${s.n}" class="${cls}"><span class="n">#${s.n}</span><span class="cname">Case</span>${tok(cellName(s.x, s.y))}<span class="arrow">→</span>${s.a.color ? sw(s.a.color) : ''}<span class="cname">${s.a.text}</span></li>`;
-  return `<li data-n="${s.n}" class="${cls}"><span class="n">#${s.n}</span>${tok(s.entry)}<span class="arrow">→</span>${s.a.exit ? tok(s.a.exit, s.a.color) : tok('✕', 'absorbé')}<span class="cname">${s.a.color}</span></li>`;
+  if (!s.a) return `<li data-n="${s.n}" class="${cls}">${s.kind === 'ray' ? tok(s.entry) : `<span class="cname">Case</span>${tok(cellName(s.x, s.y))}`}<span class="arrow">→</span><span class="muted">en attente ${dots}</span></li>`;
+  if (s.kind === 'probe') return `<li data-n="${s.n}" class="${cls}"><span class="cname">Case</span>${tok(cellName(s.x, s.y))}<span class="arrow">→</span>${s.a.color ? sw(s.a.color) : ''}<span class="cname">${s.a.text}</span></li>`;
+  return `<li data-n="${s.n}" class="${cls}">${tok(s.entry)}<span class="arrow">→</span>${s.a.exit ? tok(s.a.exit, s.a.color) : tok('✕', 'absorbé')}<span class="cname">${s.a.color}</span></li>`;
 }
 // Questions numérotées avec leur réponse, à partir du journal.
 function questions() {
@@ -407,21 +410,40 @@ function legendHtml(hlColor) {
     ${extra ? `<div class="mixextra">${extra}</div>` : ''}
   </div>`;
 }
-function renderGame() {
-  const st = derive(rec.log), role = rec.role;
-  const myTurn = st.turn === role && !st.waiting && !st.over;
-  const qs = questions(), mine = qs.filter(q => q.by === role), his = qs.filter(q => q.by !== role);
-  const n = activeDefs(rec.ext).length, hlQ = qs.find(q => q.n === UI.hl);
-  const myLabels = {}, add = (L, l, num, c) => { if (!l) return; (L[l] ??= { color: c, nums: [] }); L[l].color = c; if (!L[l].nums.includes(num)) L[l].nums.push(num); };
-  for (const q of mine) if (q.kind === 'ray' && q.a) { add(myLabels, q.entry, q.n, q.a.color); add(myLabels, q.a.exit, q.n, q.a.color); }
-  const hisLabels = {}; for (const q of his) if (q.kind === 'ray' && q.a) { add(hisLabels, q.entry, q.n, q.a.color); add(hisLabels, q.a.exit, q.n, q.a.color); }
-  const gm = grid(rec.mine), hisRayQs = his.filter(q => q.kind === 'ray');
-  const hisRays = hisRayQs.map((q, i, a) => { const r = trace(gm, q.entry); return { pts: r.pts, color: r.color, emph: UI.hl ? q.n === UI.hl : i === a.length - 1 }; });
-  const hlLabels = new Set(hlQ && hlQ.by === role && hlQ.kind === 'ray' && hlQ.a ? [hlQ.entry, hlQ.a.exit].filter(Boolean) : []);
-  const probeHover = UI.mode === 'probe' && myTurn && !UI.sel && UI.hover && UI.hover.b === 'opp' ? [UI.hover.x, UI.hover.y] : (hlQ && hlQ.kind === 'probe' && hlQ.by === role ? [hlQ.x, hlQ.y] : null);
-  const reveal = rec.oppReveal ? rec.oppReveal.map : null;
-  const guessedMe = rec.log.some(e => e.t === 'verdict' && e.by === role && e.correct);
-  let turn;
+// Repères colorés + texte des infobulles, pour une liste de questions (les miennes ou les siennes).
+function labelData(qs) {
+  const L = {}, tips = {};
+  const put = (l, color, role, line) => { const o = (L[l] ??= { color }); o.color = color; o[role] = true; (tips[l] ??= []).push(line); };
+  for (const q of qs) {
+    if (q.kind !== 'ray' || !q.a) continue;
+    const res = `${sw(q.a.color)} ${q.a.color}`;
+    if (!q.a.exit) { put(q.entry, q.a.color, 'in', `entré ici → absorbé`); continue; }
+    if (q.a.exit === q.entry) { put(q.entry, q.a.color, 'in', `entré ici → ressorti ici, ${res}`); L[q.entry].out = true; continue; }
+    put(q.entry, q.a.color, 'in', `entré ici → ressorti en <b>${q.a.exit}</b>, ${res}`);
+    put(q.a.exit, q.a.color, 'out', `entré en <b>${q.entry}</b> → ressorti ici, ${res}`);
+  }
+  for (const l in tips) tips[l] = `<div class="tip-h">Repère ${l}</div>` + tips[l].map(t => `<div class="tip-l">${t}</div>`).join('');
+  return { L, tips };
+}
+function draftBarHtml() {
+  const n = activeDefs(rec.ext).length;
+  return `<div class="draftbar">
+    <span class="dlabel">Brouillon <span class="muted">${rec.hyp.length}/${n}</span></span>
+    <div class="dpieces">${activeDefs(rec.ext).map(d => {
+      const used = rec.hyp.some(p => p.id === d.id), sel = UI.sel && UI.sel.id === d.id;
+      return `<button data-pick="${d.id}" aria-pressed="${!!sel}" class="${used && !sel ? 'used' : ''}" title="${d.name} ${COLOR_NAME[d.color]}" aria-label="${d.name} ${COLOR_NAME[d.color]}">${miniSvg(d.id, sel ? UI.sel.rot : 0, sel ? UI.sel.flip : 0, 40, 26)}</button>`;
+    }).join('')}</div>
+    <div class="dtools">
+      <button class="ibtn" data-act="rot" title="Tourner (R)" aria-label="Tourner" ${UI.sel ? '' : 'disabled'}>↻</button>
+      <button class="ibtn" data-act="flip" title="Retourner (F)" aria-label="Retourner" ${UI.sel ? '' : 'disabled'}>⇋</button>
+      <button class="ibtn" data-act="remove" title="Retirer la pièce en main (Suppr)" aria-label="Retirer" ${UI.sel ? '' : 'disabled'}>✕</button>
+      <button class="ghost" data-act="cleardraft" title="Enlever toutes les pièces et les ✕ du brouillon">Effacer</button>
+    </div>
+  </div>
+  <p class="hint">${UI.sel ? 'Pièce en main : clique dans la grille pour la poser, ou ✕ pour la remettre de côté.' : `Pose tes hypothèses sur la grille ; clique une case vide pour la barrer ✕. ${opp()} ne voit rien.`}</p>`;
+}
+function turnBarHtml(st, myTurn, n) {
+  const role = rec.role;
   if (st.over) {
     const win = st.over.winner === role, draw = st.over.winner === null;
     const why = { wrongGuess: st.over.guesser === role ? 'Ta proposition ne correspondait pas à sa carte.' : `${opp()} s'est trompé dans sa proposition.`,
@@ -430,45 +452,62 @@ function renderGame() {
       draw: 'Vous avez trouvé tous les deux.' }[st.over.reason];
     const au = rec.oppReveal ? auditAnswers(rec.log, other(role), rec.oppReveal.map) : null;
     const audit = au ? (rec.oppReveal.ok && au.bad === 0 ? ` Carte de ${opp()} vérifiée : ${au.checked} réponse${au.checked > 1 ? 's' : ''} exacte${au.checked > 1 ? 's' : ''}.` : ` Attention : la carte révélée par ${opp()} ne correspond pas à ses réponses.`) : '';
-    turn = `<div class="turn ${draw ? 'mine' : win ? 'win' : 'lose'}"><div class="ico">${win || draw ? ICON.solve : ICON.cross}</div><div><div class="t1">${draw ? 'Égalité !' : win ? `Bravo ${me()}, tu as gagné !` : `${opp()} gagne cette manche`}</div><div class="t2">${why}${audit}</div></div><button class="btn" data-act="rematch" style="margin-left:auto">Revanche</button></div>`;
-  } else if (myTurn) {
-    turn = `<div class="turn mine"><div class="ico">${ICON.ray}</div><div><div class="t1">${st.pending ? `${opp()} a trouvé ta carte ! Dernier tour, ${me()}` : `À toi de jouer, ${me()} !`}</div><div class="t2">${st.pending ? 'Propose la bonne solution pour égaliser.' : `Choisis une action sous la grille de ${opp()}.`}</div></div><div class="count">Ta question n° ${mine.length + 1}</div></div>`;
-  } else if (st.waiting && st.waiting.by === role) {
-    turn = `<div class="turn"><div class="ico">${dots}</div><div><div class="t1">Réponse de ${opp()} en cours…</div><div class="t2">${oppOnline() ? 'Sa page calcule la réponse.' : `${opp()} n'est plus connecté. La réponse arrivera dès son retour.`}</div></div></div>`;
-  } else {
-    turn = `<div class="turn"><div class="ico">${dots}</div><div><div class="t1">${st.pending ? `Tu as trouvé ! Dernière chance pour ${opp()}…` : `${opp()} joue…`}</div><div class="t2">${oppOnline() ? 'En attendant, tu peux avancer ton brouillon.' : `${opp()} n'est plus connecté. La partie reprendra à son retour.`}</div></div><div class="count">${st.starter === role ? 'Tu as commencé' : `${opp()} a commencé`}</div></div>`;
+    return `<div class="turn ${draw ? 'mine' : win ? 'win' : 'lose'}"><div class="ico">${win || draw ? ICON.solve : ICON.cross}</div><div class="tmain"><div class="t1">${draw ? 'Égalité !' : win ? `Bravo ${me()}, tu as gagné !` : `${opp()} gagne cette manche`}</div><div class="t2">${why}${audit}</div></div><div class="tacts"><button class="tbtn solid" data-act="rematch">Revanche</button></div></div>`;
   }
-  const actHint = !myTurn ? '' : UI.mode === 'ray' ? 'Clique un repère autour de la grille (1 à 18, A à R) pour envoyer le rayon.' : 'Clique la case à sonder dans la grille.';
-  $('#app').innerHTML = `${turn}
+  // Les trois mêmes boutons dans tous les états : le bandeau garde sa forme, seuls l'état et le texte changent.
+  const canAsk = myTurn && !st.pending, complete = rec.hyp.length === n;
+  const acts = `<div class="tacts" role="group" aria-label="Actions du tour">
+    <button class="tbtn" data-mode="ray" aria-pressed="${canAsk && UI.mode === 'ray'}" ${canAsk ? '' : 'disabled'}>${ICON.ray}<span>Envoyer un rayon</span></button>
+    <button class="tbtn" data-mode="probe" aria-pressed="${canAsk && UI.mode === 'probe'}" ${canAsk ? '' : 'disabled'}>${ICON.probe}<span>Sonder une case</span></button>
+    <button class="tbtn" data-act="guess" ${myTurn && complete ? '' : 'disabled'} title="${complete ? 'Proposer ton brouillon comme solution' : `Pose les ${n} pièces dans ton brouillon pour pouvoir proposer`}">${ICON.solve}<span>Proposer ma solution</span>${complete ? '' : `<em>${rec.hyp.length}/${n}</em>`}</button>
+  </div>`;
+  let cls = 'turn', ico = dots, t1, t2;
+  if (myTurn) {
+    cls = 'turn mine'; ico = UI.mode === 'probe' && !st.pending ? ICON.probe : ICON.ray;
+    t1 = st.pending ? `${opp()} a trouvé ta carte ! Dernier tour, ${me()}` : `À toi de jouer, ${me()} !`;
+    t2 = st.pending ? `Propose ta solution pour égaliser, ou <button class="linkbtn" data-act="pass">abandonne</button>.`
+      : UI.mode === 'probe' ? 'Clique la case à sonder dans sa grille.' : 'Clique un repère autour de sa grille (1 à 18, A à R) pour envoyer le rayon.';
+  } else if (st.waiting && st.waiting.by === role) {
+    t1 = `Réponse de ${opp()} en cours…`;
+    t2 = oppOnline() ? 'Sa page calcule la réponse.' : `${opp()} n'est plus connecté. La réponse arrivera dès son retour.`;
+  } else {
+    t1 = st.pending ? `Tu as trouvé ! Dernière chance pour ${opp()}…` : `${opp()} joue…`;
+    t2 = oppOnline() ? 'En attendant, tu peux avancer ton brouillon.' : `${opp()} n'est plus connecté. La partie reprendra à son retour.`;
+  }
+  return `<div class="${cls}"><div class="ico">${ico}</div><div class="tmain"><div class="t1">${t1}</div><div class="t2">${t2}</div></div>${acts}</div>`;
+}
+function renderGame() {
+  const st = derive(rec.log), role = rec.role;
+  const myTurn = st.turn === role && !st.waiting && !st.over;
+  const qs = questions(), mine = qs.filter(q => q.by === role), his = qs.filter(q => q.by !== role);
+  const n = activeDefs(rec.ext).length, hlQ = qs.find(q => q.n === UI.hl);
+  const myL = labelData(mine), hisL = labelData(his);
+  UI.tips = { opp: myL.tips, mine: hisL.tips };
+  const gm = grid(rec.mine), hisRayQs = his.filter(q => q.kind === 'ray');
+  const hisRays = hisRayQs.map((q, i, a) => { const r = trace(gm, q.entry); return { pts: r.pts, color: r.color, emph: UI.hl ? q.n === UI.hl : i === a.length - 1 }; });
+  const hlLabels = new Set(hlQ && hlQ.by === role && hlQ.kind === 'ray' && hlQ.a ? [hlQ.entry, hlQ.a.exit].filter(Boolean) : []);
+  const probeHover = UI.mode === 'probe' && myTurn && !UI.sel && UI.hover && UI.hover.b === 'opp' ? [UI.hover.x, UI.hover.y] : (hlQ && hlQ.kind === 'probe' && hlQ.by === role ? [hlQ.x, hlQ.y] : null);
+  const reveal = rec.oppReveal ? rec.oppReveal.map : null;
+  const guessedMe = rec.log.some(e => e.t === 'verdict' && e.by === role && e.correct);
+  $('#app').innerHTML = `<div class="turnbar">${turnBarHtml(st, myTurn, n)}
+    ${UI.confirm && myTurn ? `<div class="confirm"><p><b>Tu proposes ton brouillon comme solution.</b> S'il y a la moindre erreur, tu perds la partie.</p><div class="row"><button class="btn danger" data-act="submit">Oui, je propose</button><button class="btn" data-act="cancel">Pas encore</button></div></div>` : ''}
+    ${UI.msg ? `<div class="notice">${UI.msg}</div>` : ''}</div>
   <div class="game">
     <section class="panel a-hist">
       <div class="phead"><h2>Historique</h2><span class="muted" style="font-size:13px">${mine.length} question${mine.length > 1 ? 's' : ''}</span></div>
       <ul class="hist">${[...mine].reverse().map(histItem).join('') || `<li class="empty">Tes questions à ${opp()} s'afficheront ici : d'où part le rayon, où il ressort, et sa couleur.</li>`}</ul>
     </section>
     <section class="panel a-opp ${myTurn ? 'ring' : ''}">
-      <div class="phead"><h2>Grille de ${opp()}</h2>${reveal ? '<span class="muted" style="font-size:13px">Sa vraie carte est en pointillés</span>' : ''}</div>
-      ${boardSvg({ id: 'opp', aria: `Grille de ${rec.opp}`, marks: rec.marks, labels: myLabels, hlLabels, clickLabels: myTurn && UI.mode === 'ray' && !UI.sel,
+      <div class="phead"><h2>Grille de ${opp()}</h2>${reveal ? '<span class="muted" style="font-size:13px">Sa vraie carte est en pointillés</span>' : '<span class="muted" style="font-size:13px">Flèche vers la grille : entrée du rayon · vers l\'extérieur : sortie</span>'}</div>
+      ${boardSvg({ id: 'opp', aria: `Grille de ${rec.opp}`, marks: rec.marks, labels: myL.L, hlLabels, clickLabels: myTurn && !st.pending && UI.mode === 'ray' && !UI.sel,
         ghost: ghostFor(rec.hyp, 'opp'), cellHl: probeHover, probes: mine.filter(q => q.kind === 'probe' && q.a).map(q => ({ x: q.x, y: q.y, color: q.a.color })),
         under: reveal ? piecesSvg(reveal, { ghostly: true }) : '', over: piecesSvg(rec.hyp, { opacity: .92 }) })}
-      <div class="actions">
-        <button class="action" data-mode="ray" aria-pressed="${myTurn && UI.mode === 'ray'}" ${myTurn && !st.pending ? '' : 'disabled'}>${ICON.ray}<span><b>Envoyer un rayon</b><small>Depuis un repère du bord</small></span></button>
-        <button class="action" data-mode="probe" aria-pressed="${myTurn && UI.mode === 'probe'}" ${myTurn && !st.pending ? '' : 'disabled'}>${ICON.probe}<span><b>Sonder une case</b><small>Savoir ce qu'il y a dessous</small></span></button>
-        <button class="action solve" data-act="guess" ${myTurn && rec.hyp.length === n ? '' : 'disabled'}>${ICON.solve}<span><b>Proposer ma solution</b><small>${rec.hyp.length === n ? 'Ton brouillon est complet' : `Pose les ${n} pièces dans ton brouillon`}</small></span></button>
-      </div>
-      ${myTurn && st.pending ? `<div class="row" style="margin-top:10px"><button class="btn" data-act="pass">Je ne trouve pas, ${opp()} gagne</button></div>` : ''}
-      ${actHint && !st.pending ? `<p class="hint" style="font-size:14px;color:var(--fg)">${actHint}</p>` : ''}
-      ${UI.msg ? `<p class="hint">${UI.msg}</p>` : ''}
-      ${UI.confirm && myTurn ? `<div class="confirm"><p><b>Tu proposes ton brouillon comme solution.</b> S'il y a la moindre erreur, tu perds la partie.</p><div class="row"><button class="btn danger" data-act="submit">Oui, je propose</button><button class="btn" data-act="cancel">Pas encore</button></div></div>` : ''}
-      <div class="draft">
-        <div class="phead"><h2>Ton brouillon</h2><span class="muted" style="font-size:13px">Modifiable à tout moment, ${opp()} ne le voit pas</span></div>
-        ${trayHtml(rec.hyp, false)}
-        <p class="hint">Pose une pièce là où tu penses qu'elle est. Clique une case vide pour la barrer ✕, reclique pour effacer. <button class="ghost" data-act="cleardraft" style="padding:2px 10px;font-size:13px">Effacer le brouillon</button></p>
-      </div>
+      ${draftBarHtml()}
     </section>
     <div class="stack a-mine">
       <section class="panel">
         <div class="phead"><h2>Ma carte</h2>${guessedMe ? '<span class="muted" style="font-size:13px">Trouvée par ' + opp() + '</span>' : ''}</div>
-        ${boardSvg({ id: 'mine', aria: 'Ma carte', pieces: rec.mine, rays: hisRays, labels: hisLabels, probes: his.filter(q => q.kind === 'probe').map(q => ({ x: q.x, y: q.y, color: probe(gm, q.x, q.y).color })) })}
+        ${boardSvg({ id: 'mine', aria: 'Ma carte', pieces: rec.mine, rays: hisRays, labels: hisL.L, probes: his.filter(q => q.kind === 'probe').map(q => ({ x: q.x, y: q.y, color: probe(gm, q.x, q.y).color })) })}
         <p class="hint">Les rayons de ${opp()} dans ta carte. Ta page répond toute seule.</p>
       </section>
       <section class="panel">
@@ -505,7 +544,7 @@ function renderRules() {
 // ---------- Actions ----------
 function myAsk(q) {
   const prev = questions().find(p => p.by === rec.role && p.kind === q.kind && (q.kind === 'ray' ? p.entry === q.entry : p.x === q.x && p.y === q.y));
-  if (prev) { UI.hl = prev.n; UI.msg = `Déjà demandé (#${prev.n}) : la réponse est dans l'historique, ça ne compte pas comme un tour.`; render(); return; }
+  if (prev) { UI.hl = prev.n; UI.msg = `Déjà demandé : la réponse est surlignée dans l'historique, ça ne compte pas comme un tour.`; render(); return; }
   UI.msg = null; UI.hl = null; UI.mode = 'ray';
   append({ t: 'ask', by: rec.role, ...q });
   render();
@@ -603,6 +642,19 @@ document.addEventListener('input', ev => {
     const b = document.querySelector('[data-act="create"],[data-act="join"]');
     if (b) b.disabled = !prefs.name.trim() || (b.dataset.act === 'join' && !rec.gotSettings);
   }
+});
+// Infobulle au survol d'un repère : rappelle les rayons entrés ou ressortis là.
+function hideTip() { const t = $('#tip'); if (t) t.hidden = true; }
+document.addEventListener('mouseover', ev => {
+  const tip = $('#tip'); if (!tip) return;
+  const g = ev.target.closest && ev.target.closest('svg.board [data-label]');
+  const html = g && UI.tips && UI.tips[g.closest('svg').dataset.board]?.[g.dataset.label];
+  if (!html) { tip.hidden = true; return; }
+  tip.innerHTML = html; tip.hidden = false;
+  const r = g.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const top = r.bottom + 8 + h > innerHeight - 8 ? r.top - h - 8 : r.bottom + 8;
+  tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + 'px';
+  tip.style.top = Math.max(8, top) + 'px';
 });
 document.addEventListener('mousemove', ev => {
   const svg = ev.target.closest && ev.target.closest('svg.board'); let h = null;

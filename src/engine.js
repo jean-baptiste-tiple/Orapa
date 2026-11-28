@@ -116,7 +116,7 @@ export function probe(g, x, y) {
   const c = g[y][x];
   if (!c) return { text: 'vide', color: null };
   if (c.col === 'K') return { text: 'absorbé', color: 'absorbé' };
-  return { text: `pièce ${COLOR_NAME[c.col]}`, color: { R: 'rouge', Y: 'jaune', B: 'bleu', W: 'blanc', T: 'incolore' }[c.col] };
+  return { text: `pièce ${{ R: 'rouge', Y: 'jaune', B: 'bleue', W: 'blanche', T: 'transparente' }[c.col]}`, color: { R: 'rouge', Y: 'jaune', B: 'bleu', W: 'blanc', T: 'incolore' }[c.col] };
 }
 
 export function hiddenPieces(list) {
