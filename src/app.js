@@ -243,6 +243,24 @@ const tok = (label, color) => color
   ? `<span class="tok" style="background:${labelFill(color)};color:${labelTxt(color)};${color === 'incolore' ? 'border-style:dashed;border-color:var(--fg)' : 'border-color:var(--casing)'}">${label}</span>`
   : `<span class="tok">${label}</span>`;
 const sw = c => `<span class="sw" style="background:${labelFill(c)};${c === 'incolore' ? 'border-style:dashed' : ''}"></span>`;
+// Icônes fines (trait 1,5 px), pour les boutons texte.
+const IC = {
+  rules: '<path d="M2.5 3.5c1.8-.8 3.7-.8 5.5 0v9.5c-1.8-.8-3.7-.8-5.5 0zM13.5 3.5c-1.8-.8-3.7-.8-5.5 0v9.5c1.8-.8 3.7-.8 5.5 0z"/>',
+  soundOn: '<path d="M2.5 6.2h2.3L8 3.5v9L4.8 9.8H2.5z"/><path d="M10.5 6a2.8 2.8 0 0 1 0 4M12.3 4.3a5.2 5.2 0 0 1 0 7.4"/>',
+  soundOff: '<path d="M2.5 6.2h2.3L8 3.5v9L4.8 9.8H2.5z"/><path d="M10.5 6.3l3.2 3.4M13.7 6.3l-3.2 3.4"/>',
+  moon: '<path d="M13 9.6A5.3 5.3 0 1 1 6.4 3a4.3 4.3 0 0 0 6.6 6.6z"/>',
+  sun: '<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>',
+  rotate: '<path d="M12.6 5.6A5 5 0 1 0 13 8"/><path d="M13 2.8v2.9h-2.9"/>',
+  flip: '<path d="M8 1.5v13" stroke-dasharray="1.5 1.8"/><path d="M6 4.5 2.5 11.5H6zM10 4.5l3.5 7H10z"/>',
+  x: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  trash: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>',
+  copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/>',
+  shuffle: '<path d="M2 4.5h2.5c3 0 4 7 7 7H14M12 9.5l2 2-2 2M2 11.5h2.5c1.2 0 2-1 2.7-2.3M9.3 6.8c.7-1.3 1.5-2.3 2.7-2.3H14M12 2.5l2 2-2 2"/>',
+  check: '<path d="M3 8.5l3 3 7-7"/>',
+  rematch: '<path d="M3.4 5.6A5 5 0 1 1 3 8"/><path d="M3 2.8v2.9h2.9"/>',
+  play: '<path d="M5 3.5v9l7-4.5z"/>',
+};
+const ic = name => `<svg class="i" viewBox="0 0 16 16" aria-hidden="true">${IC[name]}</svg>`;
 const ICON = {
   ray: '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h12V6"/><path d="M11 9l4-4 4 4"/></svg>',
   probe: '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="5" width="18" height="18" rx="3"/><circle cx="14" cy="14" r="3.5" fill="currentColor"/></svg>',
@@ -261,13 +279,15 @@ function phase() {
 }
 function render() {
   document.body.dataset.ui = prefs.ui || 'light';
-  $('#themeBtn').textContent = prefs.ui === 'dark' ? 'Mode clair' : 'Mode sombre';
+  const head = (sel, icon, label) => { const b = $(sel); b.innerHTML = `${ic(icon)}<span>${label}</span>`; b.title = label; b.setAttribute('aria-label', label); };
+  head('[data-act="rules"].ghost', 'rules', 'Règles');
+  head('#themeBtn', prefs.ui === 'dark' ? 'sun' : 'moon', prefs.ui === 'dark' ? 'Mode clair' : 'Mode sombre');
   const ph = phase();
   $('#where').innerHTML = statusHtml(ph);
   ({ welcome: renderWelcome, full: renderFull, join: renderJoin, setup: renderSetup, game: renderGame })[ph]();
   renderRules();
   hideTip();
-  $('#soundBtn').textContent = prefs.sound === false ? 'Son coupé' : 'Son activé';
+  head('#soundBtn', prefs.sound === false ? 'soundOff' : 'soundOn', prefs.sound === false ? 'Son coupé' : 'Son activé');
   turnSignal(ph);
 }
 // Titre de l'onglet et petit son quand le tour arrive : visible même depuis un autre onglet.
@@ -313,7 +333,7 @@ function renderWelcome() {
       <button class="opt" data-ext="T" aria-pressed="${ext.T}">${miniSvg('T', 0, 0, 52, 34)}<b>Pièce transparente</b><span>Renvoie le rayon sans le colorer</span></button>
       <button class="opt" data-ext="K" aria-pressed="${ext.K}">${miniSvg('K', 0, 0, 52, 34)}<b>Pièce noire</b><span>Absorbe le rayon, rien ne ressort</span></button>
     </div>
-    <button class="btn primary big" data-act="create" style="width:100%" ${(prefs.name || '').trim() ? '' : 'disabled'}>Créer la partie</button>
+    <button class="btn primary big" data-act="create" style="width:100%" ${(prefs.name || '').trim() ? '' : 'disabled'}>${ic('play')}Créer la partie</button>
   </section>`;
 }
 function renderFull() {
@@ -326,7 +346,7 @@ function renderJoin() {
     <h1>${host ? `${host} t'invite à jouer` : `Connexion à la partie ${dots}`}</h1>
     <p class="muted">${host ? extTxt : `Si rien ne se passe, ton adversaire n'a peut-être plus la page ouverte.`}</p>
     <div class="field" style="margin-top:18px"><label for="pseudo">Ton prénom</label><input id="pseudo" maxlength="16" autocomplete="given-name" value="${esc(prefs.name || '')}"></div>
-    <button class="btn primary big" data-act="join" style="width:100%" ${host && (prefs.name || '').trim() ? '' : 'disabled'}>Rejoindre la partie</button>
+    <button class="btn primary big" data-act="join" style="width:100%" ${host && (prefs.name || '').trim() ? '' : 'disabled'}>${ic('play')}Rejoindre la partie</button>
   </section>`;
 }
 function trayHtml(list, disabled) {
@@ -334,7 +354,7 @@ function trayHtml(list, disabled) {
     const used = list.some(p => p.id === d.id), sel = UI.sel && UI.sel.id === d.id;
     return `<button data-pick="${d.id}" aria-pressed="${!!sel}" class="${used && !sel ? 'used' : ''}" title="${d.name} ${COLOR_NAME[d.color]}" ${disabled ? 'disabled' : ''}>${miniSvg(d.id, sel ? UI.sel.rot : 0, sel ? UI.sel.flip : 0)}<span>${d.name}</span></button>`;
   }).join('')}</div>
-  <div class="row" style="margin-top:10px"><button class="btn" data-act="rot" ${UI.sel ? '' : 'disabled'}>↻ Tourner <kbd>R</kbd></button><button class="btn" data-act="flip" ${UI.sel ? '' : 'disabled'}>⇋ Retourner <kbd>F</kbd></button><button class="btn" data-act="remove" ${UI.sel ? '' : 'disabled'}>✕ Retirer <kbd>Suppr</kbd></button></div>
+  <div class="row" style="margin-top:10px"><button class="btn" data-act="rot" ${UI.sel ? '' : 'disabled'}>${ic('rotate')}Tourner <kbd>R</kbd></button><button class="btn" data-act="flip" ${UI.sel ? '' : 'disabled'}>${ic('flip')}Retourner <kbd>F</kbd></button><button class="btn" data-act="remove" ${UI.sel ? '' : 'disabled'}>${ic('x')}Retirer <kbd>Suppr</kbd></button></div>
   ${UI.sel ? `<p class="hint">Pièce en main : clique dans la grille pour la poser, ou « Retirer » pour la remettre de côté.</p>` : ''}`;
 }
 function ghostFor(list, b) {
@@ -345,7 +365,7 @@ function ghostFor(list, b) {
 function inviteHtml() {
   if (rec.role !== 'host' || rec.opp) return '';
   return `<section class="panel invite"><div><h2>Envoie ce lien à ton adversaire</h2><p class="muted" style="margin:4px 0 0">Tu peux préparer ta carte pendant qu'il arrive.</p></div>
-    <div class="row" style="flex:1;min-width:260px"><div class="link" id="lnk">${esc(gameUrl(rec.code))}</div><button class="btn" data-act="copy">${UI.copied ? 'Copié ✓' : 'Copier'}</button></div></section>`;
+    <div class="row" style="flex:1;min-width:260px"><div class="link" id="lnk">${esc(gameUrl(rec.code))}</div><button class="btn" data-act="copy">${UI.copied ? ic('check') + 'Copié' : ic('copy') + 'Copier'}</button></div></section>`;
 }
 function renderSetup() {
   const chk = checkMap(rec.mine, rec.ext), n = activeDefs(rec.ext).length, locked = rec.ready;
@@ -371,8 +391,8 @@ function renderSetup() {
         <p class="hint">Choisis une pièce, puis clique dans la grille. Pour déplacer ou enlever une pièce posée, clique dessus.</p></section>
       <section class="panel">
         <ul class="checks">${checks.map(([v, t]) => `<li><span class="dot" style="background:${v ? 'var(--ok)' : 'var(--danger)'}"></span>${t}</li>`).join('')}</ul>
-        <div class="row" style="margin-top:16px"><button class="btn" data-act="random" ${locked ? 'disabled' : ''}>Au hasard</button><button class="btn" data-act="clear" ${locked ? 'disabled' : ''}>Tout enlever</button></div>
-        <button class="btn primary big" data-act="ready" style="width:100%;margin-top:12px" ${chk.ok && !locked ? '' : 'disabled'}>${readyTxt}</button>
+        <div class="row" style="margin-top:16px"><button class="btn" data-act="random" ${locked ? 'disabled' : ''}>${ic('shuffle')}Au hasard</button><button class="btn" data-act="clear" ${locked ? 'disabled' : ''}>${ic('trash')}Tout enlever</button></div>
+        <button class="btn primary big" data-act="ready" style="width:100%;margin-top:12px" ${chk.ok && !locked ? '' : 'disabled'}>${locked ? '' : ic('check')}${readyTxt}</button>
       </section>
     </div>
   </div>`;
@@ -412,7 +432,8 @@ function legendHtml(hlColor) {
 }
 // Repères colorés + texte des infobulles, pour une liste de questions (les miennes ou les siennes).
 function labelData(qs) {
-  const L = {}, tips = {};
+  const L = {}, tips = {}, pairs = {};
+  const pair = (a, b) => { (pairs[a] ??= new Set([a])).add(b); (pairs[b] ??= new Set([b])).add(a); };
   const put = (l, color, role, line) => { const o = (L[l] ??= { color }); o.color = color; o[role] = true; (tips[l] ??= []).push(line); };
   for (const q of qs) {
     if (q.kind !== 'ray' || !q.a) continue;
@@ -421,9 +442,10 @@ function labelData(qs) {
     if (q.a.exit === q.entry) { put(q.entry, q.a.color, 'in', `entré ici → ressorti ici, ${res}`); L[q.entry].out = true; continue; }
     put(q.entry, q.a.color, 'in', `entré ici → ressorti en <b>${q.a.exit}</b>, ${res}`);
     put(q.a.exit, q.a.color, 'out', `entré en <b>${q.entry}</b> → ressorti ici, ${res}`);
+    pair(q.entry, q.a.exit);
   }
   for (const l in tips) tips[l] = `<div class="tip-h">Repère ${l}</div>` + tips[l].map(t => `<div class="tip-l">${t}</div>`).join('');
-  return { L, tips };
+  return { L, tips, pairs };
 }
 function draftBarHtml() {
   const n = activeDefs(rec.ext).length;
@@ -434,10 +456,10 @@ function draftBarHtml() {
       return `<button data-pick="${d.id}" aria-pressed="${!!sel}" class="${used && !sel ? 'used' : ''}" title="${d.name} ${COLOR_NAME[d.color]}" aria-label="${d.name} ${COLOR_NAME[d.color]}">${miniSvg(d.id, sel ? UI.sel.rot : 0, sel ? UI.sel.flip : 0, 40, 26)}</button>`;
     }).join('')}</div>
     <div class="dtools">
-      <button class="ibtn" data-act="rot" title="Tourner (R)" aria-label="Tourner" ${UI.sel ? '' : 'disabled'}>↻</button>
-      <button class="ibtn" data-act="flip" title="Retourner (F)" aria-label="Retourner" ${UI.sel ? '' : 'disabled'}>⇋</button>
-      <button class="ibtn" data-act="remove" title="Retirer la pièce en main (Suppr)" aria-label="Retirer" ${UI.sel ? '' : 'disabled'}>✕</button>
-      <button class="ghost" data-act="cleardraft" title="Enlever toutes les pièces et les ✕ du brouillon">Effacer</button>
+      <button class="ibtn" data-act="rot" title="Tourner (R)" aria-label="Tourner" ${UI.sel ? '' : 'disabled'}>${ic('rotate')}</button>
+      <button class="ibtn" data-act="flip" title="Retourner (F)" aria-label="Retourner" ${UI.sel ? '' : 'disabled'}>${ic('flip')}</button>
+      <button class="ibtn" data-act="remove" title="Retirer la pièce en main (Suppr)" aria-label="Retirer" ${UI.sel ? '' : 'disabled'}>${ic('x')}</button>
+      <button class="ghost" data-act="cleardraft" title="Enlever toutes les pièces et les ✕ du brouillon">${ic('trash')}Effacer</button>
     </div>
   </div>
   <p class="hint">${UI.sel ? 'Pièce en main : clique dans la grille pour la poser, ou ✕ pour la remettre de côté.' : `Pose tes hypothèses sur la grille ; clique une case vide pour la barrer ✕. ${opp()} ne voit rien.`}</p>`;
@@ -452,7 +474,7 @@ function turnBarHtml(st, myTurn, n) {
       draw: 'Vous avez trouvé tous les deux.' }[st.over.reason];
     const au = rec.oppReveal ? auditAnswers(rec.log, other(role), rec.oppReveal.map) : null;
     const audit = au ? (rec.oppReveal.ok && au.bad === 0 ? ` Carte de ${opp()} vérifiée : ${au.checked} réponse${au.checked > 1 ? 's' : ''} exacte${au.checked > 1 ? 's' : ''}.` : ` Attention : la carte révélée par ${opp()} ne correspond pas à ses réponses.`) : '';
-    return `<div class="turn ${draw ? 'mine' : win ? 'win' : 'lose'}"><div class="ico">${win || draw ? ICON.solve : ICON.cross}</div><div class="tmain"><div class="t1">${draw ? 'Égalité !' : win ? `Bravo ${me()}, tu as gagné !` : `${opp()} gagne cette manche`}</div><div class="t2">${why}${audit}</div></div><div class="tacts"><button class="tbtn solid" data-act="rematch">Revanche</button></div></div>`;
+    return `<div class="turn ${draw ? 'mine' : win ? 'win' : 'lose'}"><div class="ico">${win || draw ? ICON.solve : ICON.cross}</div><div class="tmain"><div class="t1">${draw ? 'Égalité !' : win ? `Bravo ${me()}, tu as gagné !` : `${opp()} gagne cette manche`}</div><div class="t2">${why}${audit}</div></div><div class="tacts"><button class="tbtn solid" data-act="rematch">${ic('rematch')}<span>Revanche</span></button></div></div>`;
   }
   // Les trois mêmes boutons dans tous les états : le bandeau garde sa forme, seuls l'état et le texte changent.
   const canAsk = myTurn && !st.pending, complete = rec.hyp.length === n;
@@ -482,7 +504,7 @@ function renderGame() {
   const qs = questions(), mine = qs.filter(q => q.by === role), his = qs.filter(q => q.by !== role);
   const n = activeDefs(rec.ext).length, hlQ = qs.find(q => q.n === UI.hl);
   const myL = labelData(mine), hisL = labelData(his);
-  UI.tips = { opp: myL.tips, mine: hisL.tips };
+  UI.tips = { opp: myL.tips, mine: hisL.tips }; UI.pairs = { opp: myL.pairs, mine: hisL.pairs };
   const gm = grid(rec.mine), hisRayQs = his.filter(q => q.kind === 'ray');
   const hisRays = hisRayQs.map((q, i, a) => { const r = trace(gm, q.entry); return { pts: r.pts, color: r.color, emph: UI.hl ? q.n === UI.hl : i === a.length - 1 }; });
   const hlLabels = new Set(hlQ && hlQ.by === role && hlQ.kind === 'ray' && hlQ.a ? [hlQ.entry, hlQ.a.exit].filter(Boolean) : []);
@@ -523,7 +545,7 @@ function renderGame() {
 }
 function renderRules() {
   const d = $('#drawer'); d.hidden = !UI.rules; $('#backdrop').hidden = !UI.rules; if (!UI.rules) return;
-  d.innerHTML = `<div class="phead"><h2>Règles</h2><button class="ghost" data-act="rules">Fermer</button></div>
+  d.innerHTML = `<div class="phead"><h2>Règles</h2><button class="ghost" data-act="rules">${ic('x')}Fermer</button></div>
   <p>Chacun cache ses pièces dans une grille de 10 × 8. Le premier qui retrouve exactement la carte de l'autre gagne.</p>
   <h3>À ton tour, une seule action</h3>
   <ul><li><b>Envoyer un rayon</b> depuis un des 36 repères du bord. Il avance tout droit. Sur une face en biais, il tourne à 90°. Sur une face droite, il fait demi-tour. On te dit où il ressort et sa couleur.</li>
@@ -644,12 +666,21 @@ document.addEventListener('input', ev => {
   }
 });
 // Infobulle au survol d'un repère : rappelle les rayons entrés ou ressortis là.
-function hideTip() { const t = $('#tip'); if (t) t.hidden = true; }
+// Le repère survolé et ceux qui lui sont reliés (l'autre bout de chaque rayon) sont mis en avant, les autres s'estompent.
+function hideTip() {
+  const t = $('#tip'); if (t) t.hidden = true;
+  document.querySelectorAll('svg.board.pairing').forEach(svg => { svg.classList.remove('pairing'); svg.querySelectorAll('.lbl.pair').forEach(g => g.classList.remove('pair')); });
+}
 document.addEventListener('mouseover', ev => {
   const tip = $('#tip'); if (!tip) return;
   const g = ev.target.closest && ev.target.closest('svg.board [data-label]');
-  const html = g && UI.tips && UI.tips[g.closest('svg').dataset.board]?.[g.dataset.label];
-  if (!html) { tip.hidden = true; return; }
+  const board = g && g.closest('svg').dataset.board;
+  const html = g && UI.tips && UI.tips[board]?.[g.dataset.label];
+  hideTip();
+  if (!html) return;
+  const linked = UI.pairs?.[board]?.[g.dataset.label] || new Set([g.dataset.label]);
+  const svg = g.closest('svg'); svg.classList.add('pairing');
+  svg.querySelectorAll('[data-label]').forEach(x => { if (linked.has(x.dataset.label)) x.classList.add('pair'); });
   tip.innerHTML = html; tip.hidden = false;
   const r = g.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
   const top = r.bottom + 8 + h > innerHeight - 8 ? r.top - h - 8 : r.bottom + 8;
