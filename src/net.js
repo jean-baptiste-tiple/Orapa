@@ -14,11 +14,29 @@ export function connect(online, code, clientId, handlers) {
   return online ? connectHttp(code, clientId, handlers) : connectLocal(code, clientId, handlers);
 }
 
+// Rythme d'interrogation du serveur (chaque appel coûte 3 commandes Redis) :
+// 1 s page visible · 0,35 s juste après un coup · 4 s onglet caché · 30 s après 20 min sans activité
+// · arrêt complet 2 min après la fin de partie. Un clic, une touche ou le retour sur l'onglet relance aussitôt.
+const IDLE_MS = 20 * 60 * 1000, IDLE_DELAY = 30000, AFTER_OVER_MS = 2 * 60 * 1000;
 function connectHttp(code, clientId, { onMessage, onPeers, onLog }) {
-  let since = -1, queue = Promise.resolve(), stopped = false, wake = null, fastUntil = 0;
+  let since = -1, queue = Promise.resolve(), stopped = false, wake = null, fastUntil = 0, lastActive = Date.now(), over = false;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  // Attente entre deux interrogations ; rapprochée quelques secondes après un envoi pour que la réponse arrive vite.
-  const pause = ms => new Promise(r => { const t = setTimeout(r, ms); wake = () => { clearTimeout(t); r(); }; });
+  const pause = ms => new Promise(r => {
+    const t = ms === Infinity ? null : setTimeout(r, ms);
+    wake = () => { if (t) clearTimeout(t); wake = null; r(); };
+  });
+  const delay = () => {
+    const idle = Date.now() - lastActive;
+    if (over && idle > AFTER_OVER_MS) return Infinity;
+    if (idle > IDLE_MS) return IDLE_DELAY;
+    if (document.hidden) return 4000;
+    return Date.now() < fastUntil ? 350 : 1000;
+  };
+  const activity = () => { const wasSlow = delay() > 1000; lastActive = Date.now(); if (wasSlow && wake) wake(); };
+  addEventListener('pointerdown', activity, { passive: true });
+  addEventListener('keydown', activity);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) activity(); });
+
   async function poll() {
     while (!stopped) {
       try {
@@ -27,14 +45,16 @@ function connectHttp(code, clientId, { onMessage, onPeers, onLog }) {
           const j = await r.json();
           if (j.log) onLog(j.log, false);
           since = j.next;
+          if (j.msgs.some(m => m.from !== clientId)) lastActive = Date.now();
           for (const m of j.msgs) if (m.from !== clientId) await onMessage(m);
           onPeers(j.peers);
         }
       } catch { /* réseau coupé : on réessaie */ }
-      await pause(document.hidden ? 4000 : Date.now() < fastUntil ? 350 : 1000);
+      await pause(delay());
     }
   }
   async function post(msg) {
+    lastActive = Date.now();
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
         const r = await fetch('api/game', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, client: clientId, msg }) });
@@ -55,6 +75,7 @@ function connectHttp(code, clientId, { onMessage, onPeers, onLog }) {
     kind: 'online',
     // Les envois partent un par un, dans l'ordre.
     send: msg => (queue = queue.then(() => post(msg))),
+    setOver: v => { over = v; },
     close: () => { stopped = true; },
   };
 }

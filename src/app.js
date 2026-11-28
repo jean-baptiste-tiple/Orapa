@@ -264,6 +264,31 @@ function render() {
   $('#where').innerHTML = statusHtml(ph);
   ({ welcome: renderWelcome, full: renderFull, join: renderJoin, setup: renderSetup, game: renderGame })[ph]();
   renderRules();
+  $('#soundBtn').textContent = prefs.sound === false ? 'Son coupé' : 'Son activé';
+  turnSignal(ph);
+}
+// Titre de l'onglet et petit son quand le tour arrive : visible même depuis un autre onglet.
+let wasMyTurn = null;
+function turnSignal(ph) {
+  const st = ph === 'game' ? derive(rec.log) : null;
+  const myTurn = !!st && st.turn === rec.role && !st.waiting && !st.over;
+  document.title = myTurn ? '● À toi – Éclats' : st && st.over ? 'Partie finie – Éclats' : 'Éclats';
+  net?.setOver?.(!!(st && st.over));
+  if (myTurn && wasMyTurn === false && prefs.sound !== false) beep();
+  wasMyTurn = myTurn;
+}
+let audio = null;
+function beep() {
+  try {
+    audio ??= new AudioContext();
+    const t = audio.currentTime;
+    [[660, 0], [880, 0.14]].forEach(([f, d]) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = f; o.type = 'sine';
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.15, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.25);
+      o.connect(g).connect(audio.destination); o.start(t + d); o.stop(t + d + 0.3);
+    });
+  } catch { /* son indisponible */ }
 }
 function statusHtml(ph) {
   if (ph === 'welcome' || ph === 'full') return '';
@@ -481,6 +506,7 @@ document.addEventListener('click', async ev => {
   if (act) {
     const a = act.dataset.act;
     if (a === 'theme') { prefs.ui = prefs.ui === 'dark' ? 'light' : 'dark'; savePrefs(); }
+    if (a === 'sound') { prefs.sound = prefs.sound === false; savePrefs(); if (prefs.sound) beep(); }
     if (a === 'rules') UI.rules = !UI.rules;
     if (a === 'create') {
       const c = rndCode();
