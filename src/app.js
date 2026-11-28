@@ -450,7 +450,6 @@ function renderGame() {
       ${boardSvg({ id: 'opp', aria: `Grille de ${rec.opp}`, marks: rec.marks, labels: myLabels, hlLabels, clickLabels: myTurn && UI.mode === 'ray' && !UI.sel,
         ghost: ghostFor(rec.hyp, 'opp'), cellHl: probeHover, probes: mine.filter(q => q.kind === 'probe' && q.a).map(q => ({ x: q.x, y: q.y, color: q.a.color })),
         under: reveal ? piecesSvg(reveal, { ghostly: true }) : '', over: piecesSvg(rec.hyp, { opacity: .92 }) })}
-      ${legendHtml(hlQ && hlQ.a ? hlQ.a.color : null)}
       <div class="actions">
         <button class="action" data-mode="ray" aria-pressed="${myTurn && UI.mode === 'ray'}" ${myTurn && !st.pending ? '' : 'disabled'}>${ICON.ray}<span><b>Envoyer un rayon</b><small>Depuis un repère du bord</small></span></button>
         <button class="action" data-mode="probe" aria-pressed="${myTurn && UI.mode === 'probe'}" ${myTurn && !st.pending ? '' : 'disabled'}>${ICON.probe}<span><b>Sonder une case</b><small>Savoir ce qu'il y a dessous</small></span></button>
@@ -471,6 +470,10 @@ function renderGame() {
         <div class="phead"><h2>Ma carte</h2>${guessedMe ? '<span class="muted" style="font-size:13px">Trouvée par ' + opp() + '</span>' : ''}</div>
         ${boardSvg({ id: 'mine', aria: 'Ma carte', pieces: rec.mine, rays: hisRays, labels: hisLabels, probes: his.filter(q => q.kind === 'probe').map(q => ({ x: q.x, y: q.y, color: probe(gm, q.x, q.y).color })) })}
         <p class="hint">Les rayons de ${opp()} dans ta carte. Ta page répond toute seule.</p>
+      </section>
+      <section class="panel">
+        <div class="phead"><h2>Couleurs</h2><span class="muted" style="font-size:13px">pièces touchées → rayon</span></div>
+        ${legendHtml(hlQ && hlQ.a ? hlQ.a.color : null)}
       </section>
       <section class="panel">
         <div class="phead"><h2>Questions de ${opp()}</h2><span class="muted" style="font-size:13px">${his.length}</span></div>
