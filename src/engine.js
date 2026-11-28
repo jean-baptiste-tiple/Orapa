@@ -18,7 +18,7 @@ export const PIECES = [
   { id: 'B', name: 'Grand triangle', color: 'B', cells: BIG_TRIANGLE },
   { id: 'W1', name: 'Grand triangle', color: 'W', cells: BIG_TRIANGLE },
   { id: 'W2', name: 'Losange', color: 'W', cells: [[0, 0, 'SE'], [1, 0, 'SW'], [0, 1, 'NE'], [1, 1, 'NW']] },
-  // Pièces bonus : tailles à confirmer avec la boîte.
+  // Pièces bonus (s'ajoutent aux 5 de base) : transparente = triangle 2×1, noire = rectangle 2×1.
   { id: 'T', name: 'Transparente', color: 'T', ext: 'T', cells: [[0, 0, 'SE'], [1, 0, 'SW']] },
   { id: 'K', name: 'Noire', color: 'K', ext: 'K', cells: [[0, 0, 'F'], [1, 0, 'F']] },
 ];
