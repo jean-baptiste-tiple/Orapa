@@ -268,11 +268,14 @@ function render() {
   turnSignal(ph);
 }
 // Titre de l'onglet et petit son quand le tour arrive : visible même depuis un autre onglet.
-let wasMyTurn = null;
+let wasMyTurn = null, wasOppWaiting = null;
 function turnSignal(ph) {
   const st = ph === 'game' ? derive(rec.log) : null;
   const myTurn = !!st && st.turn === rec.role && !st.waiting && !st.over;
-  document.title = myTurn ? '● À toi – Éclats' : st && st.over ? 'Partie finie – Éclats' : 'Éclats';
+  const oppWaits = ph === 'setup' && !!rec.oppReady && !rec.ready; // l'autre a fini sa carte et m'attend
+  document.title = myTurn ? '● À toi – Éclats' : oppWaits ? `● ${rec.opp || 'Ton adversaire'} t'attend – Éclats` : st && st.over ? 'Partie finie – Éclats' : 'Éclats';
+  if (oppWaits && wasOppWaiting === false && prefs.sound !== false) beep();
+  wasOppWaiting = oppWaits;
   net?.setOver?.(!!(st && st.over));
   if (myTurn && wasMyTurn === false && prefs.sound !== false) beep();
   wasMyTurn = myTurn;
@@ -352,7 +355,9 @@ function renderSetup() {
   let readyTxt = 'Ma carte est prête';
   if (locked) readyTxt = rec.oppReady ? `La partie démarre ${dots}` : `${rec.opp ? opp() + ' finit sa carte' : 'En attente de ton adversaire'} ${dots}`;
   $('#app').innerHTML = `${inviteHtml()}
-  <div style="margin-bottom:14px"><h1>${me()}, cache tes pièces</h1><p class="muted">${rec.opp ? opp() : 'Ton adversaire'} ne verra jamais ta carte. Il va la deviner avec ses rayons.${rec.oppReady && !locked ? ` <b>${opp()} est prêt.</b>` : ''}</p></div>
+  ${rec.oppReady && !locked ? `<div class="turn mine"><div class="ico">${ICON.solve}</div><div><div class="t1">${opp()} a fini sa carte et t'attend</div><div class="t2">Termine la tienne puis clique « Ma carte est prête » : la partie démarre aussitôt.</div></div></div>` : ''}
+  ${locked && !rec.oppReady && rec.opp ? `<div class="turn"><div class="ico">${dots}</div><div><div class="t1">Ta carte est prête</div><div class="t2">${opp()} finit la sienne. La partie démarre dès qu'il a terminé.</div></div></div>` : ''}
+  <div style="margin-bottom:14px"><h1>${me()}, cache tes pièces</h1><p class="muted">${rec.opp ? opp() : 'Ton adversaire'} ne verra jamais ta carte. Il va la deviner avec ses rayons.</p></div>
   <div class="setup">
     <section class="panel">
       ${boardSvg({ id: 'setup', aria: 'Ma carte', pieces: rec.mine, bad: chk.touching, ghost: locked ? null : ghostFor(rec.mine, 'setup'), clickLabels: true, rays: test ? [{ pts: test.pts, color: test.color, emph: true }] : [], labels: L })}
