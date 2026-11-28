@@ -514,7 +514,12 @@ document.addEventListener('click', async ev => {
   const ext = t.closest('[data-ext]');
   if (ext) { UI.ext[ext.dataset.ext] = !UI.ext[ext.dataset.ext]; render(); return; }
   const md = t.closest('[data-mode]');
-  if (md) { UI.mode = md.dataset.mode; UI.sel = null; UI.msg = null; render(); return; }
+  if (md) {
+    UI.mode = md.dataset.mode; UI.sel = null; UI.msg = null; render();
+    // Les boutons sont sous la grille : on la ramène à l'écran pour viser la case ou le repère.
+    document.querySelector('.a-opp svg')?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    return;
+  }
   const pick = t.closest('[data-pick]');
   if (pick) {
     const id = pick.dataset.pick, list = phase() === 'game' ? rec.hyp : rec.mine;
