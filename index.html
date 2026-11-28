@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Éclats</title>
+<meta name="description" content="Duel de déduction à deux, en direct : envoie des rayons dans la grille de ton adversaire et lis leurs couleurs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="src/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 26L16 6l12 20z' fill='%232f6fe8'/%3E%3Cpath d='M16 6l12 20H16z' fill='%23ef3b4f'/%3E%3C/svg%3E">
+<style>[hidden]{display:none!important} body{margin:0}</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="logo" href="./" style="color:inherit;text-decoration:none">ÉCLATS</a>
+    <div class="where" id="where"></div>
+    <div class="hbtns">
+      <button class="ghost" data-act="rules">Règles</button>
+      <button class="ghost" data-act="theme" id="themeBtn">Mode sombre</button>
+    </div>
+  </header>
+  <main id="app"></main>
+</div>
+<div class="drawer" id="drawer" hidden></div>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
