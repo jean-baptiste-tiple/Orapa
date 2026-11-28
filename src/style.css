@@ -179,15 +179,15 @@ a.btn{display:inline-block;text-decoration:none}
 }
 
 /* Barre du brouillon, compacte, sous la grille */
-.draftbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
-.dlabel{font-weight:700;font-size:14px}
-.dpieces{display:flex;flex-wrap:wrap;gap:6px}
-.dpieces button{width:48px;height:38px;padding:3px;border-radius:8px;border:1.5px solid var(--line);background:var(--panel);display:grid;place-items:center}
-.dpieces button svg{width:40px;height:26px}
+.draftbar{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"label tools" "pieces pieces";align-items:center;gap:8px 12px;margin-top:12px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.dlabel{grid-area:label;font-weight:700;font-size:14px;min-width:0}
+.dpieces{grid-area:pieces;display:grid;grid-template-columns:repeat(auto-fit,minmax(32px,1fr));gap:5px}
+.dpieces button{width:100%;height:38px;padding:3px;border-radius:8px;border:1.5px solid var(--line);background:var(--panel);display:grid;place-items:center;min-width:0}
+.dpieces button svg{width:40px;height:26px;max-width:100%}
 .dpieces button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .dpieces button.used{opacity:.35}
-.dtools{display:flex;gap:6px;align-items:center;margin-left:auto}
-.ibtn{width:38px;height:38px;border-radius:8px;border:1.5px solid var(--line);background:var(--panel);font-size:17px;line-height:1}
+.dtools{grid-area:tools;display:flex;gap:6px;align-items:center}
+.ibtn{width:36px;height:36px;border-radius:8px;border:1.5px solid var(--line);background:var(--panel);font-size:17px;line-height:1}
 .ibtn:hover:not(:disabled){border-color:var(--accent)}
 .ibtn:disabled{opacity:.35;cursor:not-allowed}
 .dtools .ghost{padding:7px 12px;font-size:13px}
@@ -207,3 +207,9 @@ a.btn{display:inline-block;text-decoration:none}
 .hist .sw{flex:none}
 .hist.small .tok{height:22px;min-width:26px;font-size:11.5px}
 .hist li.empty{white-space:normal}
+@media (max-width:420px){
+  .draftbar{padding:8px;column-gap:8px}
+  .dtools{gap:4px}
+  .ibtn{width:32px;height:32px;font-size:15px}
+  .dtools .ghost{padding:6px 8px;font-size:12.5px}
+}
