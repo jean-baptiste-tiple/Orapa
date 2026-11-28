@@ -303,7 +303,8 @@ function trayHtml(list, disabled) {
     const used = list.some(p => p.id === d.id), sel = UI.sel && UI.sel.id === d.id;
     return `<button data-pick="${d.id}" aria-pressed="${!!sel}" class="${used && !sel ? 'used' : ''}" title="${d.name} ${COLOR_NAME[d.color]}" ${disabled ? 'disabled' : ''}>${miniSvg(d.id, sel ? UI.sel.rot : 0, sel ? UI.sel.flip : 0)}<span>${d.name}</span></button>`;
   }).join('')}</div>
-  <div class="row" style="margin-top:10px"><button class="btn" data-act="rot" ${UI.sel ? '' : 'disabled'}>↻ Tourner <kbd>R</kbd></button><button class="btn" data-act="flip" ${UI.sel ? '' : 'disabled'}>⇋ Retourner <kbd>F</kbd></button></div>`;
+  <div class="row" style="margin-top:10px"><button class="btn" data-act="rot" ${UI.sel ? '' : 'disabled'}>↻ Tourner <kbd>R</kbd></button><button class="btn" data-act="flip" ${UI.sel ? '' : 'disabled'}>⇋ Retourner <kbd>F</kbd></button><button class="btn" data-act="remove" ${UI.sel ? '' : 'disabled'}>✕ Retirer <kbd>Suppr</kbd></button></div>
+  ${UI.sel ? `<p class="hint">Pièce en main : clique dans la grille pour la poser, ou « Retirer » pour la remettre de côté.</p>` : ''}`;
 }
 function ghostFor(list, b) {
   if (!UI.sel || !UI.hover || UI.hover.b !== b) return null;
@@ -334,7 +335,7 @@ function renderSetup() {
     </section>
     <div class="stack">
       <section class="panel"><div class="phead"><h2>Tes pièces</h2></div>${trayHtml(rec.mine, locked)}
-        <p class="hint">Choisis une pièce, puis clique dans la grille. Clique une pièce posée pour la reprendre.</p></section>
+        <p class="hint">Choisis une pièce, puis clique dans la grille. Pour déplacer ou enlever une pièce posée, clique dessus.</p></section>
       <section class="panel">
         <ul class="checks">${checks.map(([v, t]) => `<li><span class="dot" style="background:${v ? 'var(--ok)' : 'var(--danger)'}"></span>${t}</li>`).join('')}</ul>
         <div class="row" style="margin-top:16px"><button class="btn" data-act="random" ${locked ? 'disabled' : ''}>Au hasard</button><button class="btn" data-act="clear" ${locked ? 'disabled' : ''}>Tout enlever</button></div>
@@ -399,7 +400,7 @@ function renderGame() {
   <div class="game">
     <section class="panel a-hist">
       <div class="phead"><h2>Historique</h2><span class="muted" style="font-size:13px">${mine.length} question${mine.length > 1 ? 's' : ''}</span></div>
-      <ul class="hist scroll">${[...mine].reverse().map(histItem).join('') || `<li class="empty">Tes questions à ${opp()} s'afficheront ici : d'où part le rayon, où il ressort, et sa couleur.</li>`}</ul>
+      <ul class="hist">${[...mine].reverse().map(histItem).join('') || `<li class="empty">Tes questions à ${opp()} s'afficheront ici : d'où part le rayon, où il ressort, et sa couleur.</li>`}</ul>
     </section>
     <section class="panel a-opp ${myTurn ? 'ring' : ''}">
       <div class="phead"><h2>Grille de ${opp()}</h2>${reveal ? '<span class="muted" style="font-size:13px">Sa vraie carte est en pointillés</span>' : ''}</div>
@@ -430,13 +431,13 @@ function renderGame() {
       </section>
       <section class="panel">
         <div class="phead"><h2>Questions de ${opp()}</h2><span class="muted" style="font-size:13px">${his.length}</span></div>
-        <ul class="hist small scroll" style="max-height:260px">${[...his].reverse().map(histItem).join('') || `<li class="empty">Rien pour l'instant.</li>`}</ul>
+        <ul class="hist small">${[...his].reverse().map(histItem).join('') || `<li class="empty">Rien pour l'instant.</li>`}</ul>
       </section>
     </div>
   </div>`;
 }
 function renderRules() {
-  const d = $('#drawer'); d.hidden = !UI.rules; if (!UI.rules) return;
+  const d = $('#drawer'); d.hidden = !UI.rules; $('#backdrop').hidden = !UI.rules; if (!UI.rules) return;
   d.innerHTML = `<div class="phead"><h2>Règles</h2><button class="ghost" data-act="rules">Fermer</button></div>
   <p>Chacun cache ses pièces dans une grille de 10 × 8. Le premier qui retrouve exactement la carte de l'autre gagne.</p>
   <h3>À ton tour, une seule action</h3>
@@ -490,6 +491,7 @@ document.addEventListener('click', async ev => {
     if (a === 'copy') { navigator.clipboard?.writeText(gameUrl(rec.code)).then(() => { UI.copied = true; render(); }, () => {}); return; }
     if (a === 'rot' && UI.sel) UI.sel.rot = (UI.sel.rot + 1) % 4;
     if (a === 'flip' && UI.sel) UI.sel.flip = UI.sel.flip ? 0 : 1;
+    if (a === 'remove') UI.sel = null; // la pièce en main a déjà quitté la grille
     if (a === 'random') { rec.mine = randomMap(rec.ext); UI.sel = null; UI.testShot = null; saveRec(); }
     if (a === 'clear') { rec.mine = []; UI.sel = null; UI.testShot = null; saveRec(); }
     if (a === 'ready') {
@@ -569,6 +571,7 @@ document.addEventListener('keydown', ev => {
   if (!UI.sel) return;
   if (ev.key === 'r' || ev.key === 'R') { UI.sel.rot = (UI.sel.rot + 1) % 4; render(); }
   if (ev.key === 'f' || ev.key === 'F') { UI.sel.flip = UI.sel.flip ? 0 : 1; render(); }
+  if (ev.key === 'Delete' || ev.key === 'Backspace') { UI.sel = null; render(); }
 });
 
 boot();
