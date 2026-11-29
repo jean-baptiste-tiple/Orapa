@@ -341,7 +341,7 @@ function draftBarHtml() {
       <button class="ibtn" data-act="rot" title="Tourner (R)" aria-label="Tourner" ${UI.sel ? '' : 'disabled'}>${ic('rotate')}</button>
       <button class="ibtn" data-act="flip" title="Retourner (F)" aria-label="Retourner" ${UI.sel ? '' : 'disabled'}>${ic('flip')}</button>
       <button class="ibtn" data-act="remove" title="Retirer la pièce en main (Suppr)" aria-label="Retirer" ${UI.sel ? '' : 'disabled'}>${ic('x')}</button>
-      ${sketch.pencilBtn()}
+      ${sketch.pencilBtn()}${sketch.eraserBtn()}
       ${sketch.clearBtn()}
     </div>
   </div>
@@ -409,7 +409,7 @@ function renderGame() {
       <div class="phead"><h2>Grille de ${opp()}</h2>${reveal ? '<span class="muted" style="font-size:13px">Sa vraie carte est en pointillés</span>' : '<span class="muted" style="font-size:13px">Flèche vers la grille : entrée du rayon · vers l\'extérieur : sortie</span>'}</div>
       ${boardSvg({ id: 'opp', aria: `Grille de ${rec.opp}`, marks: rec.marks, labels: myL.L, hlLabels, clickLabels: myTurn && !st.pending && UI.mode === 'ray' && !UI.sel,
         ghost: sketch.ghost(UI.hover && UI.hover.b === 'opp' ? UI.hover : null), cellHl: probeHover || sketch.cell(), probes: mine.filter(q => q.kind === 'probe' && q.a).map(q => ({ x: q.x, y: q.y, color: q.a.color })),
-        under: reveal ? piecesSvg(reveal, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && myTurn && !st.pending ? null : UI.hover && UI.hover.b === 'opp' ? UI.hover : null)}</g>` }).replace(/^/, `<div class="bwrap ${sketch.tracing() ? 'tracing' : ''}">`) + sketch.bubbleHtml() + '</div>'}
+        under: reveal ? piecesSvg(reveal, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && myTurn && !st.pending ? null : UI.hover && UI.hover.b === 'opp' ? UI.hover : null)}</g>` }).replace(/^/, `<div class="bwrap ${sketch.tracing() || sketch.erasing() ? 'tracing' : ''}">`) + sketch.bubbleHtml() + '</div>'}
       ${sketch.tipHtml()}${draftBarHtml()}
     </section>
     <div class="stack a-mine">
@@ -444,6 +444,7 @@ function renderRules() {
   <li><b>✎ Crayon</b> : les pièces posées deviennent des hypothèses en pointillés, autant que tu veux (même plusieurs fois la même). Elles ne sont jamais envoyées.</li>
   <li><b>Marquer une case</b> : touche une case vide. Une bulle s'ouvre : choisis la couleur supposée (ou ?) puis la forme (● occupée, ■ pleine, ou un triangle). ✕ = case vide. Épingle la bulle pour marquer plusieurs cases d'affilée.</li>
   <li><b>Trajet d'un rayon</b> : dans la bulle, onglet « Rayon », note le passage du rayon dans la case (droit ou qui tourne). Pour plusieurs cases : « Tracer », puis glisse ou touche les cases une à une. À la souris, glisser d'une case à l'autre trace directement.</li>
+  <li><b>Gomme</b> : touche ou glisse sur les cases pour effacer d'un coup marques, tracés et pièces entières. « Annuler » (ou Ctrl+Z) rattrape le dernier coup de gomme.</li>
   <li>Au clavier : survole une case et tape X pour la barrer ; bulle ouverte, 1 à 6 choisissent la forme.</li></ul>
   <h3>Couleur du rayon</h3>
   <p>Le rayon prend la couleur de chaque pièce qu'il touche, une fois par couleur. Le blanc éclaircit. La pièce transparente renvoie sans colorer. La pièce noire absorbe : rien ne ressort.</p>

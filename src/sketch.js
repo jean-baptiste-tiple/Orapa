@@ -69,6 +69,9 @@ function shapeIcon(s, c) {
   return `<svg viewBox="0 0 22 22" aria-hidden="true"><polygon points="${poly(3, 3, 16, s)}" fill="${f}" stroke="${st}" stroke-width="1"/></svg>`;
 }
 const PIN = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5h4M7 2.5v4L4.5 9h7L9 6.5v-4M8 9v4.5"/></svg>';
+const MULTI = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="5.5" width="4" height="4" rx=".8"/><rect x="6" y="5.5" width="4" height="4" rx=".8"/><rect x="10.5" y="5.5" width="4" height="4" rx=".8"/></svg>';
+const RAYI = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h8v8" stroke-dasharray="2.2 1.6"/><path d="M7 10.5l2.5 2.5 2.5-2.5"/></svg>';
+const ERASER = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5l4 4-6.5 6.5H3.5l-1-1a1.4 1.4 0 0 1 0-2z"/><path d="M6 6l4 4M7 13h6.5"/></svg>';
 const XI = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
 
 // ui : objet d'état d'écran de l'appli (ui.sel = pièce en main) · draft() : brouillon courant
@@ -76,7 +79,8 @@ const XI = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l
 // allowDraw() : faux quand un toucher de la grille doit servir à autre chose (sonder une case).
 export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, savePrefs = () => {}, allowDraw = () => true }) {
   // tab : 'shape' (formes) ou 'ray' (morceaux de rayon) · tracing : mode tracé (touchers ou glissés sur plusieurs cases)
-  const S = { open: null, pinned: false, color: 'R', shape: 'dot', pencil: false, confirmClear: false, tab: 'shape', tracing: false };
+  // erasing : gomme active (toucher ou glisser efface tout ce qui est sur les cases) · undo : états du brouillon avant chaque coup de gomme
+  const S = { open: null, pinned: false, color: 'R', shape: 'dot', pencil: false, confirmClear: false, tab: 'shape', tracing: false, erasing: false, undo: [] };
   let trail = null, drag = null, suppressUntil = 0; // le clic qui suit un glissé ne doit pas ouvrir la bulle
   const d = () => ensureDraft(draft());
   const key = (x, y) => x + ',' + y;
@@ -101,6 +105,22 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
   function removeRay(x, y, k) {
     const dr = d(), kk = key(x, y), t = dr.tr[kk]; if (!t) return;
     t.k = t.k.filter(q => q !== k); if (!t.k.length) delete dr.tr[kk];
+  }
+  // Gomme : retire marques, ✕, tracés et pièces (sûres ou au crayon) posés sur la case.
+  function snapshot() {
+    const dr = d();
+    S.undo.push(JSON.stringify({ hyp: dr.hyp, pencil: dr.pencil, pm: dr.pm, marks: dr.marks, tr: dr.tr }));
+    if (S.undo.length > 30) S.undo.shift();
+  }
+  function eraseCell(x, y) {
+    if (!inside(x, y)) return false;
+    const dr = d(), k = key(x, y);
+    let hit = !!(dr.pm[k] || dr.tr[k] || dr.marks.includes(k));
+    delete dr.pm[k]; delete dr.tr[k]; dr.marks = dr.marks.filter(q => q !== k);
+    const covers = p => pieceCells(p).some(c => c.x === x && c.y === y);
+    const n1 = dr.pencil.length, n2 = dr.hyp.length;
+    dr.pencil = dr.pencil.filter(p => !covers(p)); dr.hyp = dr.hyp.filter(p => !covers(p));
+    return hit || dr.pencil.length !== n1 || dr.hyp.length !== n2;
   }
   // Tracé en cours : liste de cases ; chaque case garde le morceau qu'elle a reçu, remplacé quand le tracé tourne.
   const onBoard = (x, y) => inside(x, y);
@@ -143,6 +163,7 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
     S,
     // Toucher une case de la grille du brouillon (hors sonde). Renvoie true.
     tap(x, y) {
+      if (S.erasing) return true; // la gomme agit au toucher (événements de pointeur)
       const dr = d();
       if (ui.sel) { // poser la pièce en main
         const p = { id: ui.sel.id, rot: ui.sel.rot, flip: ui.sel.flip, x, y };
@@ -161,7 +182,7 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
         }
       }
       if (S.pinned) { if (S.shape === 'x') toggleX(x, y); else setMark(x, y, S.color, S.shape); return done(), true; }
-      if (S.tracing) return true; // géré par les événements de pointeur
+      if (S.tracing || S.erasing) return true; // géré par les événements de pointeur
       const same = S.open && S.open.x === x && S.open.y === y;
       S.open = same ? null : { x, y };
       if (S.open) { prefs.bubbleUses = (prefs.bubbleUses || 0) + 1; savePrefs(); }
@@ -194,6 +215,23 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
     clear() { const dr = d(); dr.hyp = []; dr.marks = []; dr.pm = {}; dr.pencil = []; dr.tr = {}; S.open = null; ui.sel = null; trail = null; save(); },
     // Glisser sur la grille : trace un rayon de case en case (souris partout ; doigt en mode tracé, où la page ne défile plus).
     pointer(type, ev) {
+      if (S.erasing) { // gomme : toucher ou glisser, au doigt comme à la souris
+        if (type === 'down') {
+          const svg = ev.target.closest && ev.target.closest(`svg.board[data-board="${board}"]`);
+          if (!svg) return;
+          const c = cellAt(svg, ev); if (!c) return;
+          snapshot(); const hit = eraseCell(...c); if (!hit) S.undo.pop();
+          drag = { erase: true, last: c, hit }; suppressUntil = Date.now() + 600; ev.preventDefault?.();
+          if (hit) done();
+        } else if (type === 'move' && drag && drag.erase) {
+          const svg = document.querySelector(`svg.board[data-board="${board}"]`), c = svg && cellAt(svg, ev);
+          if (!c || (c[0] === drag.last[0] && c[1] === drag.last[1])) return;
+          drag.last = c;
+          if (!drag.hit) snapshot();
+          if (eraseCell(...c)) { drag.hit = true; done(); } else if (!drag.hit) S.undo.pop();
+        } else if (type === 'up') { drag = null; suppressUntil = Date.now() + 250; }
+        return;
+      }
       if (type === 'down') {
         const svg = ev.target.closest && ev.target.closest(`svg.board[data-board="${board}"]`);
         if (!svg || ui.sel || S.pinned || !allowDraw()) return;
@@ -233,7 +271,9 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
           else S.pinned = !S.pinned;
           S.open = null; render(); return true;
         }
-        if (a === 'close') { S.open = null; S.pinned = false; S.tracing = false; trail = null; render(); return true; }
+        if (a === 'close') { S.open = null; S.pinned = false; S.tracing = false; S.erasing = false; trail = null; render(); return true; }
+        if (a === 'eraser') { S.erasing = !S.erasing; S.open = null; S.pinned = false; S.tracing = false; trail = null; ui.sel = null; render(); return true; }
+        if (a === 'undo') { const prev = S.undo.pop(); if (prev) Object.assign(d(), JSON.parse(prev)); return done(), true; }
         if (a === 'tab') { S.tab = v; render(); return true; }
         if (a === 'ray') { // un morceau de rayon dans la case : ajouté (ou retiré s'il y est déjà), la bulle se ferme
           if (S.open) {
@@ -273,14 +313,15 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
       if (S.confirmClear && !t.closest('.clearconfirm')) { S.confirmClear = false; render(); }
       // Clic ailleurs que dans la bulle ou la grille : on la ferme (le clic continue son chemin).
       if (S.open && !t.closest('.bubble') && !t.closest(`svg.board[data-board="${board}"]`)) { S.open = null; render(); }
-      if (S.tracing && t.closest(`svg.board[data-board="${board}"]`)) return true; // en mode tracé, la grille ne sert qu'à tracer
+      if ((S.tracing || S.erasing) && t.closest(`svg.board[data-board="${board}"]`)) return true; // en mode tracé ou gomme, la grille ne sert qu'à ça
       return false;
     },
     // Raccourcis clavier. hover : case survolée sur la grille du brouillon. Renvoie true si traité.
     key(ev, hover) {
       const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
       if (S.confirmClear) { if (k === 'Escape') { S.confirmClear = false; render(); return true; } return false; }
-      if (S.tracing && k === 'Escape') { S.tracing = false; trail = null; render(); return true; }
+      if ((S.tracing || S.erasing) && k === 'Escape') { S.tracing = false; S.erasing = false; trail = null; render(); return true; }
+      if (S.erasing && (ev.ctrlKey || ev.metaKey) && k === 'z') { const prev = S.undo.pop(); if (prev) { Object.assign(d(), JSON.parse(prev)); done(); } return true; }
       if (S.open || S.pinned) {
         if (k === 'Escape') { S.open = null; S.pinned = false; render(); return true; }
         const at = S.open;
@@ -294,10 +335,26 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
     },
     // Bulle (case ouverte) ou pinceau (épinglé). Sur mobile, toujours rangée sous la grille.
     bubbleHtml() {
+      // Modes « plusieurs cases » : barre pleine largeur sous la grille, consigne claire, bouton Terminer (ou Échap).
+      const end = `<button class="btn primary dend" data-sk="close">Terminer<kbd>Esc</kbd></button>`;
+      if (S.erasing) {
+        return `<div class="dock erasing" role="dialog" aria-label="Gomme">
+          <div class="dkhead"><div class="dktitle"><b>${ERASER}Gomme</b><span>Touche ou glisse sur les cases à effacer : marques, tracés et pièces entières.</span></div>
+            <button class="bact" data-sk="undo" ${S.undo.length ? '' : 'disabled'} title="Annuler le dernier coup de gomme (Ctrl+Z)"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7"/></svg>Annuler</button>${end}</div>
+        </div>`;
+      }
       if (S.tracing) {
-        return `<div class="bubble docked tracing" role="dialog" aria-label="Tracer un rayon">
-          <div class="bhead"><b>Tracé de rayon</b><span class="muted">glisse sur la grille, ou touche les cases une à une</span><button class="bclose" data-sk="close" aria-label="Terminer">${XI}</button></div>
-          <div class="brow"><span class="blab">Couleur</span>${colorsHtml(null)}<button class="bact right" data-sk="close">Terminer</button></div>
+        return `<div class="dock tracing" role="dialog" aria-label="Tracer un rayon">
+          <div class="dkhead"><div class="dktitle"><b>${RAYI}Tracer un rayon</b><span>Glisse d'une case à l'autre, ou touche les cases dans l'ordre du trajet.</span></div>${end}</div>
+          <div class="dkrow"><span class="blab">Couleur</span>${colorsHtml(null)}</div>
+        </div>`;
+      }
+      if (S.pinned) {
+        return `<div class="dock" role="dialog" aria-label="Marquer plusieurs cases">
+          <div class="dkhead"><div class="dktitle"><b>${MULTI}Marquer plusieurs cases</b><span>Chaque case touchée reçoit cette marque. Touche-la à nouveau pour l'effacer.</span></div>
+            <button class="bact" data-sk="x" aria-pressed="${S.shape === 'x'}" title="Barrer les cases touchées (vides)">${XI}Vide</button>${end}</div>
+          <div class="dkrow"><span class="blab">Couleur</span>${colorsHtml(S.shape === 'x' ? null : S.color)}<span class="bsep"></span>
+            <span class="blab">Forme</span>${SHAPES.map((s, i) => `<button class="bb" data-sk="shape" data-v="${s}" aria-pressed="${S.shape === s}" title="${SHAPE_NAME[s]} (${i + 1})" aria-label="${SHAPE_NAME[s]}">${shapeIcon(s, S.color)}</button>`).join('')}</div>
         </div>`;
       }
       if (!S.open && !S.pinned) return '';
@@ -323,13 +380,13 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
         ? RAYS.map(k => `<button class="bb" data-sk="ray" data-v="${k}" aria-pressed="${!!(t && t.k.includes(k))}" title="${RAY_NAME[k]}" aria-label="${RAY_NAME[k]}">${rayIcon(k, S.color)}</button>`).join('')
         : SHAPES.map((s, i) => `<button class="bb" data-sk="shape" data-v="${s}" aria-pressed="${!!shapeOn(s)}" title="${SHAPE_NAME[s]} (${i + 1})" aria-label="${SHAPE_NAME[s]}">${shapeIcon(s, S.color)}</button>`).join('');
       return `${caret}<div class="bubble ${S.pinned ? 'docked' : ''}" style="${style}" role="dialog" aria-label="${at ? 'Marquer la case ' + cellName(at.x, at.y) : 'Pinceau'}">
-        <div class="bhead">${at ? `<b class="bcell">${cellName(at.x, at.y)}</b>` : '<b>Pinceau</b><span class="muted">touche les cases</span>'}${preview}<button class="bclose" data-sk="close" aria-label="Fermer">${XI}</button></div>
+        <div class="bhead"><b class="bcell">${cellName(at.x, at.y)}</b>${preview}<button class="bclose" data-sk="close" aria-label="Fermer">${XI}</button></div>
         <div class="brow"><span class="blab">Couleur</span>${colorsHtml(cur === 'x' || (!cur && !t) ? null : S.color)}</div>
         <div class="brow">${tabs}${second}</div>
         <div class="bacts">
           <button class="bact" data-sk="x" aria-pressed="${S.pinned ? S.shape === 'x' : crossed}" title="La case est vide (X)">${XI}Vide</button>
           ${at && (m || crossed || t) ? `<button class="bact" data-sk="erase" title="Effacer ce qui est noté sur la case (Suppr)"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>Effacer</button>` : ''}
-          <button class="bact right" data-sk="pin" aria-pressed="${S.pinned}" title="${tab === 'ray' ? 'Tracer un rayon sur plusieurs cases' : S.pinned ? 'Arrêter le pinceau' : 'Marquer plusieurs cases d\'affilée avec la même marque'}"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h9M8 4.5L11.5 8 8 11.5M14 3v10"/></svg>${tab === 'ray' ? 'Tracer' : 'Plusieurs'}</button>
+          <button class="bact right" data-sk="pin" title="${tab === 'ray' ? 'Dessiner le trajet d\'un rayon à travers plusieurs cases' : 'Poser la même marque sur plusieurs cases, une par toucher'}">${tab === 'ray' ? RAYI + 'Tracer sur plusieurs cases' : MULTI + 'Marquer plusieurs cases'}</button>
         </div>
       </div>`;
     },
@@ -339,6 +396,10 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
       return `<button class="ghost pen" data-sk="pencil" aria-pressed="${S.pencil}" title="${S.pencil ? 'Crayon actif : les pièces posées sont des hypothèses. Clique pour revenir aux pièces sûres.' : 'Crayon : poser des pièces en hypothèse (en pointillés, jamais envoyées)'}"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8H2.5v-3z"/><path d="M9 4l3 3"/></svg><span>Crayon</span></button>`;
     },
     pencilCount() { return d().pencil.length; },
+    eraserBtn() {
+      return `<button class="ghost eraser" data-sk="eraser" aria-pressed="${S.erasing}" title="${S.erasing ? 'Gomme active : touche ou glisse sur les cases à effacer' : 'Gomme : effacer plusieurs cases en touchant ou en glissant'}">${ERASER}<span>Gomme</span></button>`;
+    },
+    erasing() { return S.erasing; },
     // Bouton « Effacer » : demande confirmation avant de tout vider (pièces, crayon, marques).
     clearBtn() {
       const dr = d(), counts = [[dr.hyp.length, 'pièce'], [dr.pencil.length, 'pièce au crayon', 'pièces au crayon'], [Object.keys(dr.pm).length + dr.marks.length, 'marque'], [Object.keys(dr.tr).length, 'case de rayon', 'cases de rayon']].filter(([n]) => n);
@@ -353,6 +414,13 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
     },
     // Survol d'une case libre (ordinateur) : contour en pointillés et petit crayon, pour montrer qu'on peut l'annoter.
     hoverSvg(hover) {
+      if (S.erasing && hover && inside(hover.x, hover.y)) { // aperçu de la gomme : la case et les pièces qui partiraient
+        const dr = d(), covers = p => pieceCells(p).some(c => c.x === hover.x && c.y === hover.y);
+        const gone = [...dr.hyp, ...dr.pencil].filter(covers);
+        let o = '';
+        for (const p of gone) for (const c of pieceCells(p)) if (inside(c.x, c.y)) o += `<rect x="${M + c.x * C + 2}" y="${M + c.y * C + 2}" width="${C - 4}" height="${C - 4}" rx="4" fill="var(--danger)" fill-opacity=".14" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+        return `<g pointer-events="none">${o}<rect x="${M + hover.x * C + 2}" y="${M + hover.y * C + 2}" width="${C - 4}" height="${C - 4}" rx="4" fill="var(--danger)" fill-opacity=".22" stroke="var(--danger)" stroke-width="2"/></g>`;
+      }
       if (!hover || ui.sel || S.pinned || (S.open && S.open.x === hover.x && S.open.y === hover.y)) return '';
       const X = M + hover.x * C, Y = M + hover.y * C;
       return `<g pointer-events="none" opacity=".75"><rect x="${X + 3}" y="${Y + 3}" width="${C - 6}" height="${C - 6}" rx="5" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
@@ -364,8 +432,9 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
       return `<div class="sktip" role="note">
         <div class="skhead"><span class="new">Nouveau</span><b>Ton brouillon au crayon</b><button class="bclose" data-sk="tipok" aria-label="Fermer">${XI}</button></div>
         <ul><li><b>Touche une case</b> pour noter la couleur et la forme que tu supposes, ou la barrer ✕.</li>
-        <li><b>Rayon</b> : dans la bulle, note le trajet d'un rayon dans la case ; « Tracer » (ou glisser à la souris) le dessine sur plusieurs cases.</li>
-        <li><b>✎ Crayon</b> : pose des pièces en hypothèse, même plusieurs fois la même.</li></ul>
+        <li><b>Rayon</b> : dans la bulle, note le trajet d'un rayon dans la case ; « Tracer sur plusieurs cases » (ou glisser à la souris) le dessine d'une case à l'autre.</li>
+        <li><b>✎ Crayon</b> : pose des pièces en hypothèse, même plusieurs fois la même.</li>
+        <li><b>Gomme</b> : touche ou glisse sur les cases pour tout effacer d'un coup (« Annuler » rattrape une erreur).</li></ul>
         <div class="skfoot"><span>Seules les pièces normales comptent quand tu proposes.</span><button class="btn" data-sk="tipok">Compris</button></div>
       </div>`;
     },

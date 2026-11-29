@@ -285,7 +285,7 @@ function draftBarHtml() {
       <button class="ibtn" data-act="rot" title="Tourner (R)" aria-label="Tourner" ${UI.sel ? '' : 'disabled'}>${ic('rotate')}</button>
       <button class="ibtn" data-act="flip" title="Retourner (F)" aria-label="Retourner" ${UI.sel ? '' : 'disabled'}>${ic('flip')}</button>
       <button class="ibtn" data-act="remove" title="Retirer la pièce en main (Suppr)" aria-label="Retirer" ${UI.sel ? '' : 'disabled'}>${ic('x')}</button>
-      ${sketch.pencilBtn()}
+      ${sketch.pencilBtn()}${sketch.eraserBtn()}
       ${sketch.clearBtn()}
     </div>
   </div>
@@ -316,7 +316,7 @@ function renderGame() {
       <div class="phead"><h2>La carte à trouver</h2><span class="muted" style="font-size:13px">${over ? 'Vraie carte en pointillés' : shared ? 'Rayons de toute la table' : 'Tes rayons seulement'}</span></div>
       ${boardSvg({ id: 'secret', aria: 'Carte à trouver', marks: draft.marks, labels: L.L, hlLabels, clickLabels: s.canAsk && UI.mode === 'ray' && !UI.sel,
         ghost: sketch.ghost(UI.hover), cellHl: probeHover || sketch.cell(), probes: qs.filter(q => q.kind === 'probe').map(q => ({ x: q.x, y: q.y, color: q.a.color })),
-        under: over && V.secret ? piecesSvg(V.secret.map, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && s.canAsk ? null : UI.hover)}</g>` }).replace(/^/, `<div class="bwrap ${sketch.tracing() ? 'tracing' : ''}">`) + sketch.bubbleHtml() + '</div>'}
+        under: over && V.secret ? piecesSvg(V.secret.map, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && s.canAsk ? null : UI.hover)}</g>` }).replace(/^/, `<div class="bwrap ${sketch.tracing() || sketch.erasing() ? 'tracing' : ''}">`) + sketch.bubbleHtml() + '</div>'}
       ${sketch.tipHtml()}${draftBarHtml()}
     </section>
     <div class="stack a-mine">
@@ -408,6 +408,7 @@ function renderRules() {
   <li><b>✎ Crayon</b> : les pièces posées deviennent des hypothèses en pointillés, autant que tu veux (même plusieurs fois la même). Elles ne sont jamais envoyées.</li>
   <li><b>Marquer une case</b> : touche une case vide. Une bulle s'ouvre : choisis la couleur supposée (ou ?) puis la forme (● occupée, ■ pleine, ou un triangle). ✕ = case vide. Épingle la bulle pour marquer plusieurs cases d'affilée.</li>
   <li><b>Trajet d'un rayon</b> : dans la bulle, onglet « Rayon », note le passage du rayon dans la case (droit ou qui tourne). Pour plusieurs cases : « Tracer », puis glisse ou touche les cases une à une. À la souris, glisser d'une case à l'autre trace directement.</li>
+  <li><b>Gomme</b> : touche ou glisse sur les cases pour effacer d'un coup marques, tracés et pièces entières. « Annuler » (ou Ctrl+Z) rattrape le dernier coup de gomme.</li>
   <li>Au clavier : survole une case et tape X pour la barrer ; bulle ouverte, 1 à 6 choisissent la forme.</li></ul>
   <h3>Les rayons</h3>
   <ul><li>Un rayon part d'un des 36 repères du bord et avance tout droit. Face en biais : il tourne à 90°. Face droite : demi-tour.</li>

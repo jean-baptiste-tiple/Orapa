@@ -354,3 +354,27 @@ svg.board[data-board="opp"],svg.board[data-board="secret"]{cursor:pointer}
 .bubble.tracing .bhead .muted{font-size:12px}
 .bubble.tracing .bhead{flex-wrap:wrap}
 .bubble.tracing .bhead .muted{order:3;width:100%;padding-left:0}
+/* Barre « plusieurs cases » (pinceau ou tracé) : pleine largeur sous la grille, compacte */
+.dock{margin-top:10px;border:1.5px solid var(--accent);border-radius:12px;background:var(--panel);padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.dock.tracing{border-style:dashed}
+.dkhead{display:flex;align-items:center;gap:10px}
+.dktitle{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:13px;line-height:1.35}
+.dktitle b{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.dktitle b .i{color:var(--accent)}
+.dktitle span{color:var(--muted)}
+.dend{flex:none;padding:7px 10px 7px 14px;font-size:14px;gap:8px}
+.dend kbd{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.35);color:inherit;opacity:.75;font-size:11px;padding:0 5px}
+.dkrow{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.dkrow .blab{width:auto;margin-right:4px}
+.dkrow .bsep{height:24px;align-self:center}
+.bacts{flex-wrap:wrap}
+@media (max-width:560px){.dend{padding:7px 10px}.dend kbd{display:none}.dktitle span{font-size:12.5px}}
+.dkhead .bact{flex:none;height:34px}
+/* Gomme */
+.ghost.eraser{padding:7px 12px;font-size:13px}
+.ghost.eraser[aria-pressed="true"]{border-color:var(--danger);background:var(--danger);color:#fff}
+.dock.erasing{border-color:var(--danger)}
+.dock.erasing .dktitle b .i{color:var(--danger)}
+.bact:disabled{opacity:.4;cursor:not-allowed}
+.dtools{flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:420px){.ghost.eraser span{display:none}}
