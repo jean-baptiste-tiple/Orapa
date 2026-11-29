@@ -17,8 +17,22 @@ Site statique, sans étape de build : `index.html` + `src/`.
 | `src/engine.js` | Pièces, trajet des rayons, couleurs, règles de pose, déroulé de partie (pur, testé) |
 | `src/net.js` | Connexion : relais `/api/game` s'il répond, sinon deux onglets du même navigateur |
 | `src/app.js` | Interface et échanges entre joueurs |
+| `src/ai.js` | IA : cartes compatibles avec les réponses (recuit simulé), choix de la question la plus utile, proposition (pur, testé) |
+| `src/ainet.js` + `src/ai-worker.js` | Adversaire IA branché comme une connexion : cache sa carte, répond, joue ses tours dans un Web Worker |
 | `api/game.js` | Fonction Vercel : relais des messages, journal officiel, contrôle des tours |
 | `maquette/eclats.html` | Maquette de design (adversaire simulé) |
+
+## Contre l'IA
+
+Sur l'accueil, « Contre qui ? » → « L'IA », puis un niveau. Tout se passe dans le navigateur, sans serveur. Mesures sur des parties simulées (jeu de base) :
+
+| Niveau | Nom | Questions avant de trouver |
+| --- | --- | --- |
+| Apprenti | Quartz | ≈ 19 (questions en partie au hasard, peut se lancer trop tôt) |
+| Mineur | Onyx | ≈ 13 |
+| Expert | Diamant | ≈ 9 |
+
+Les réglages sont dans `LEVELS` (`src/ai.js`).
 
 ## Tester en local
 

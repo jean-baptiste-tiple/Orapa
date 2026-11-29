@@ -6,6 +6,8 @@ import {
   randomMap, sameMap, canonical, derive, other, auditAnswers, cellName, COLOR_NAME, MIX_TABLE,
 } from './engine.js';
 import { connect, detectOnline } from './net.js';
+import { connectAI, aiName } from './ainet.js';
+import { LEVELS } from './ai.js';
 
 const online = await detectOnline();
 
@@ -152,7 +154,8 @@ function newRec(c, role, extra = {}) {
 async function boot() {
   if (code && !rec) { rec = newRec(code, 'guest'); rec.me = ''; saveRec(); }
   if (rec) {
-    net = connect(online, rec.code, clientId, { onMessage, onPeers, onLog });
+    const handlers = { onMessage, onPeers, onLog };
+    net = rec.ai ? connectAI(rec, saveRec, handlers) : connect(online, rec.code, clientId, handlers);
     UI.conn = net.kind;
     hello();
     await reconcile();
@@ -295,7 +298,7 @@ let wasMyTurn = null, wasOppWaiting = null;
 function turnSignal(ph) {
   const st = ph === 'game' ? derive(rec.log) : null;
   const myTurn = !!st && st.turn === rec.role && !st.waiting && !st.over;
-  const oppWaits = ph === 'setup' && !!rec.oppReady && !rec.ready; // l'autre a fini sa carte et m'attend
+  const oppWaits = ph === 'setup' && !!rec.oppReady && !rec.ready && !rec.ai; // l'autre a fini sa carte et m'attend
   document.title = myTurn ? '● À toi – Éclats' : oppWaits ? `● ${rec.opp || 'Ton adversaire'} t'attend – Éclats` : st && st.over ? 'Partie finie – Éclats' : 'Éclats';
   if (oppWaits && wasOppWaiting === false && prefs.sound !== false) beep();
   wasOppWaiting = oppWaits;
@@ -318,22 +321,38 @@ function beep() {
 }
 function statusHtml(ph) {
   if (ph === 'welcome' || ph === 'full') return '';
+  if (rec.ai) return `<span class="presence on">Contre ${opp()}</span> <span class="badge">IA ${LEVELS[rec.ai.level]?.label.toLowerCase() || ''}</span>`;
   const local = UI.conn === 'local' ? '<span class="badge">Test local : ouvre le lien dans un 2e onglet</span>' : '';
   if (!rec.opp) return `<span class="muted">En attente d'un adversaire ${dots}</span> ${local}`;
   return `<span class="presence ${oppOnline() ? 'on' : 'off'}">${opp()} · ${oppOnline() ? 'en ligne' : 'hors ligne'}</span> ${local}`;
 }
+const VS_ICON = {
+  friend: '<svg viewBox="0 0 52 34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="19" cy="12" r="5"/><path d="M9 29c1-6 5-9 10-9s9 3 10 9"/><circle cx="35" cy="13" r="4"/><path d="M31 21c1.3-.7 2.6-1 4-1 4.3 0 7.4 2.7 8.2 8"/></svg>',
+  ai: '<svg viewBox="0 0 52 34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="9" width="24" height="19" rx="5"/><path d="M26 9V4"/><circle cx="26" cy="3.5" r="1.5" fill="currentColor"/><circle cx="21" cy="17" r="2" fill="currentColor"/><circle cx="31" cy="17" r="2" fill="currentColor"/><path d="M22 23h8M10 16v5M42 16v5"/></svg>',
+};
+const LEVEL_TXT = { apprenti: 'Hésite et tâtonne : idéal pour apprendre', mineur: 'Solide, il lui faut un peu de temps', expert: 'Déduit très vite, se trompe rarement' };
+const bars = n => `<span class="bars" aria-hidden="true">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
 function renderWelcome() {
   const ext = UI.ext ??= { T: false, K: false };
+  const vs = prefs.vs === 'ai' ? 'ai' : 'friend', level = LEVELS[prefs.level] ? prefs.level : 'mineur';
+  const ready = (prefs.name || '').trim();
   $('#app').innerHTML = `<section class="panel welcome">
-    <h1>Un duel de déduction à deux</h1>
+    <h1>Un duel de déduction</h1>
     <p class="muted">Chacun cache ses pièces dans sa grille. Envoie des rayons dans celle de ton adversaire et lis les couleurs qui ressortent pour trouver où sont ses pièces.</p>
     <div class="field" style="margin-top:18px"><label for="pseudo">Ton prénom</label><input id="pseudo" maxlength="16" autocomplete="given-name" placeholder="Ex. Jean-Baptiste" value="${esc(prefs.name || '')}"></div>
+    <h3>Contre qui ?</h3>
+    <div class="opts">
+      <button class="opt" data-vs="friend" aria-pressed="${vs === 'friend'}">${VS_ICON.friend}<b>Un ami</b><span>Tu lui envoies un lien</span></button>
+      <button class="opt" data-vs="ai" aria-pressed="${vs === 'ai'}">${VS_ICON.ai}<b>L'IA</b><span>Pour jouer seul, tout de suite</span></button>
+    </div>
+    ${vs === 'ai' ? `<h3>Niveau de l'IA</h3>
+    <div class="opts three">${Object.entries(LEVELS).map(([k, l], i) => `<button class="opt col" data-level="${k}" aria-pressed="${level === k}">${bars(i + 1)}<b>${l.label} <span class="aname">· ${l.name}</span></b><span>${LEVEL_TXT[k]}</span></button>`).join('')}</div>` : ''}
     <h3>Pièces bonus (pour les deux joueurs)</h3>
     <div class="opts">
       <button class="opt" data-ext="T" aria-pressed="${ext.T}">${miniSvg('T', 0, 0, 52, 34)}<b>Pièce transparente</b><span>Renvoie le rayon sans le colorer</span></button>
       <button class="opt" data-ext="K" aria-pressed="${ext.K}">${miniSvg('K', 0, 0, 52, 34)}<b>Pièce noire</b><span>Absorbe le rayon, rien ne ressort</span></button>
     </div>
-    <button class="btn primary big" data-act="create" style="width:100%" ${(prefs.name || '').trim() ? '' : 'disabled'}>${ic('play')}Créer la partie</button>
+    <button class="btn primary big" data-act="create" style="width:100%" ${ready ? '' : 'disabled'}>${ic('play')}${vs === 'ai' ? `Jouer contre ${LEVELS[level].name}` : 'Créer la partie'}</button>
   </section>`;
 }
 function renderFull() {
@@ -378,9 +397,9 @@ function renderSetup() {
   let readyTxt = 'Ma carte est prête';
   if (locked) readyTxt = rec.oppReady ? `La partie démarre ${dots}` : `${rec.opp ? opp() + ' finit sa carte' : 'En attente de ton adversaire'} ${dots}`;
   $('#app').innerHTML = `${inviteHtml()}
-  ${rec.oppReady && !locked ? `<div class="turn mine"><div class="ico">${ICON.solve}</div><div><div class="t1">${opp()} a fini sa carte et t'attend</div><div class="t2">Termine la tienne puis clique « Ma carte est prête » : la partie démarre aussitôt.</div></div></div>` : ''}
+  ${rec.oppReady && !locked && !rec.ai ? `<div class="turn mine"><div class="ico">${ICON.solve}</div><div><div class="t1">${opp()} a fini sa carte et t'attend</div><div class="t2">Termine la tienne puis clique « Ma carte est prête » : la partie démarre aussitôt.</div></div></div>` : ''}
   ${locked && !rec.oppReady && rec.opp ? `<div class="turn"><div class="ico">${dots}</div><div><div class="t1">Ta carte est prête</div><div class="t2">${opp()} finit la sienne. La partie démarre dès qu'il a terminé.</div></div></div>` : ''}
-  <div style="margin-bottom:14px"><h1>${me()}, cache tes pièces</h1><p class="muted">${rec.opp ? opp() : 'Ton adversaire'} ne verra jamais ta carte. Il va la deviner avec ses rayons.</p></div>
+  <div style="margin-bottom:14px"><h1>${me()}, cache tes pièces</h1><p class="muted">${rec.ai ? `${opp()}, l'IA, a déjà caché les siennes. Il ne voit pas ta carte : il va la deviner avec ses rayons, comme toi.` : `${rec.opp ? opp() : 'Ton adversaire'} ne verra jamais ta carte. Il va la deviner avec ses rayons.`}</p></div>
   <div class="setup">
     <section class="panel">
       ${boardSvg({ id: 'setup', aria: 'Ma carte', pieces: rec.mine, bad: chk.touching, ghost: locked ? null : ghostFor(rec.mine, 'setup'), clickLabels: true, rays: test ? [{ pts: test.pts, color: test.color, emph: true }] : [], labels: L })}
@@ -489,6 +508,9 @@ function turnBarHtml(st, myTurn, n) {
     t1 = st.pending ? `${opp()} a trouvé ta carte ! Dernier tour, ${me()}` : `À toi de jouer, ${me()} !`;
     t2 = st.pending ? `Propose ta solution pour égaliser, ou <button class="linkbtn" data-act="pass">abandonne</button>.`
       : UI.mode === 'probe' ? 'Clique la case à sonder dans sa grille.' : 'Clique un repère autour de sa grille (1 à 18, A à R) pour envoyer le rayon.';
+  } else if (rec.ai) {
+    t1 = st.waiting && st.waiting.by === role ? `Réponse de ${opp()}…` : st.pending ? `Tu as trouvé ! Dernière chance pour ${opp()}…` : `${opp()} réfléchit…`;
+    t2 = 'En attendant, tu peux avancer ton brouillon.';
   } else if (st.waiting && st.waiting.by === role) {
     t1 = `Réponse de ${opp()} en cours…`;
     t2 = oppOnline() ? 'Sa page calcule la réponse.' : `${opp()} n'est plus connecté. La réponse arrivera dès son retour.`;
@@ -530,7 +552,7 @@ function renderGame() {
       <section class="panel">
         <div class="phead"><h2>Ma carte</h2>${guessedMe ? '<span class="muted" style="font-size:13px">Trouvée par ' + opp() + '</span>' : ''}</div>
         ${boardSvg({ id: 'mine', aria: 'Ma carte', pieces: rec.mine, rays: hisRays, labels: hisL.L, probes: his.filter(q => q.kind === 'probe').map(q => ({ x: q.x, y: q.y, color: probe(gm, q.x, q.y).color })) })}
-        <p class="hint">Les rayons de ${opp()} dans ta carte. Ta page répond toute seule.</p>
+        <p class="hint">Les rayons de ${opp()} dans ta carte. ${rec.ai ? 'Les réponses sont calculées toutes seules.' : 'Ta page répond toute seule.'}</p>
       </section>
       <section class="panel">
         <div class="phead"><h2>Couleurs</h2><span class="muted" style="font-size:13px">pièces touchées → rayon</span></div>
@@ -592,7 +614,8 @@ document.addEventListener('click', async ev => {
     if (a === 'rules') UI.rules = !UI.rules;
     if (a === 'create') {
       const c = rndCode();
-      store('eclats-game-' + c, newRec(c, 'host', { me: prefs.name.trim(), ext: UI.ext }));
+      const ai = prefs.vs === 'ai' ? { level: LEVELS[prefs.level] ? prefs.level : 'mineur' } : null;
+      store('eclats-game-' + c, newRec(c, 'host', { me: prefs.name.trim(), ext: UI.ext, ...(ai ? { ai, opp: aiName(ai.level), joined: true } : {}) }));
       location.search = '?g=' + c; return;
     }
     if (a === 'join') { rec.me = prefs.name.trim(); rec.joined = true; saveRec(); hello(); }
@@ -615,12 +638,16 @@ document.addEventListener('click', async ev => {
     if (a === 'cleardraft') { rec.hyp = []; rec.marks = []; UI.sel = null; saveRec(); }
     if (a === 'rematch') {
       const c = rndCode();
-      store('eclats-game-' + c, newRec(c, rec.role, { opp: rec.opp, ext: rec.ext, me: rec.me, joined: true }));
-      await send({ type: 'rematch', code: c });
+      store('eclats-game-' + c, newRec(c, rec.role, { opp: rec.opp, ext: rec.ext, me: rec.me, joined: true, ...(rec.ai ? { ai: { level: rec.ai.level } } : {}) }));
+      if (!rec.ai) await send({ type: 'rematch', code: c });
       location.search = '?g=' + c; return;
     }
     render(); return;
   }
+  const vsb = t.closest('[data-vs]');
+  if (vsb) { prefs.vs = vsb.dataset.vs; savePrefs(); render(); return; }
+  const lvb = t.closest('[data-level]');
+  if (lvb) { prefs.level = lvb.dataset.level; savePrefs(); render(); return; }
   const ext = t.closest('[data-ext]');
   if (ext) { UI.ext[ext.dataset.ext] = !UI.ext[ext.dataset.ext]; render(); return; }
   const md = t.closest('[data-mode]');

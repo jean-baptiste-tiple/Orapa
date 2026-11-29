@@ -238,3 +238,14 @@ a.btn{display:inline-block;text-decoration:none}
 /* Survol d'un repère : lui et l'autre bout de ses rayons ressortent, le reste s'estompe */
 svg.board.pairing .lbl:not(.pair){opacity:.3}
 svg.board .lbl.pair rect{stroke:var(--fg);stroke-width:3px}
+/* Choix de l'adversaire et du niveau de l'IA */
+.opts.three{grid-template-columns:repeat(3,1fr)}
+@media (max-width:520px){.opts.three{grid-template-columns:1fr}}
+.opt.col{grid-template-columns:1fr;align-content:start}
+.opt.col svg,.opt.col .bars{grid-row:auto}
+.opt svg{color:var(--fg)}
+.bars{display:inline-flex;gap:3px;align-items:flex-end;height:16px;margin-bottom:2px}
+.bars i{width:6px;border-radius:2px;background:var(--line)}
+.bars i:nth-child(1){height:6px}.bars i:nth-child(2){height:11px}.bars i:nth-child(3){height:16px}
+.bars i.on{background:var(--accent)}
+.opt b .aname{font-weight:500;color:var(--muted);font-size:13px}
