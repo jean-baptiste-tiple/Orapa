@@ -34,7 +34,7 @@ const saveRec = () => { if (rec) store('eclats-game-' + rec.code, rec); };
 const UI = { sel: null, hover: null, mode: 'ray', hl: null, confirm: false, msg: null, testShot: null, rules: false,
   peers: [], conn: null, revealed: false, copied: false, joinPending: false };
 // Brouillon au crayon (bulle de marquage, pièces en hypothèse) sur la grille de l'adversaire.
-const sketch = createSketch({ ui: UI, draft: () => rec, save: () => saveRec(), render: () => render(), ext: () => rec?.ext, board: 'opp', prefs, savePrefs });
+const sketch = createSketch({ ui: UI, draft: () => rec, save: () => saveRec(), render: () => render(), ext: () => rec?.ext, board: 'opp', prefs, savePrefs, allowDraw: () => phase() === 'game' && !(UI.mode === 'probe' && (st => st.turn === rec.role && !st.waiting && !st.over && !st.pending)(derive(rec.log))) });
 
 // ---------- Utilitaires ----------
 const $ = s => document.querySelector(s);
@@ -409,7 +409,7 @@ function renderGame() {
       <div class="phead"><h2>Grille de ${opp()}</h2>${reveal ? '<span class="muted" style="font-size:13px">Sa vraie carte est en pointillés</span>' : '<span class="muted" style="font-size:13px">Flèche vers la grille : entrée du rayon · vers l\'extérieur : sortie</span>'}</div>
       ${boardSvg({ id: 'opp', aria: `Grille de ${rec.opp}`, marks: rec.marks, labels: myL.L, hlLabels, clickLabels: myTurn && !st.pending && UI.mode === 'ray' && !UI.sel,
         ghost: sketch.ghost(UI.hover && UI.hover.b === 'opp' ? UI.hover : null), cellHl: probeHover || sketch.cell(), probes: mine.filter(q => q.kind === 'probe' && q.a).map(q => ({ x: q.x, y: q.y, color: q.a.color })),
-        under: reveal ? piecesSvg(reveal, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && myTurn && !st.pending ? null : UI.hover && UI.hover.b === 'opp' ? UI.hover : null)}</g>` }).replace(/^/, '<div class="bwrap">') + sketch.bubbleHtml() + '</div>'}
+        under: reveal ? piecesSvg(reveal, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && myTurn && !st.pending ? null : UI.hover && UI.hover.b === 'opp' ? UI.hover : null)}</g>` }).replace(/^/, `<div class="bwrap ${sketch.tracing() ? 'tracing' : ''}">`) + sketch.bubbleHtml() + '</div>'}
       ${sketch.tipHtml()}${draftBarHtml()}
     </section>
     <div class="stack a-mine">
@@ -443,6 +443,7 @@ function renderRules() {
   <ul><li><b>Pièces sûres</b> : choisis une pièce sous la grille et pose-la. Ce sont elles que tu proposes comme solution.</li>
   <li><b>✎ Crayon</b> : les pièces posées deviennent des hypothèses en pointillés, autant que tu veux (même plusieurs fois la même). Elles ne sont jamais envoyées.</li>
   <li><b>Marquer une case</b> : touche une case vide. Une bulle s'ouvre : choisis la couleur supposée (ou ?) puis la forme (● occupée, ■ pleine, ou un triangle). ✕ = case vide. Épingle la bulle pour marquer plusieurs cases d'affilée.</li>
+  <li><b>Trajet d'un rayon</b> : dans la bulle, onglet « Rayon », note le passage du rayon dans la case (droit ou qui tourne). Pour plusieurs cases : « Tracer », puis glisse ou touche les cases une à une. À la souris, glisser d'une case à l'autre trace directement.</li>
   <li>Au clavier : survole une case et tape X pour la barrer ; bulle ouverte, 1 à 6 choisissent la forme.</li></ul>
   <h3>Couleur du rayon</h3>
   <p>Le rayon prend la couleur de chaque pièce qu'il touche, une fois par couleur. Le blanc éclaircit. La pièce transparente renvoie sans colorer. La pièce noire absorbe : rien ne ressort.</p>
@@ -616,3 +617,6 @@ document.addEventListener('keydown', ev => {
 });
 
 boot();
+
+// Tracés de rayon au glissé (souris partout ; au doigt en mode tracé).
+for (const [evt, type] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) document.addEventListener(evt, ev => sketch.pointer(type, ev));

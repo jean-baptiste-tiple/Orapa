@@ -31,7 +31,7 @@ Site statique, sans étape de build : `index.html` + `src/`.
 
 ## Brouillon au crayon
 
-Sur la grille à deviner (duel, IA, salles) : toucher une case ouvre une bulle (couleur, puis forme, puis actions). Une couleur seule pose ● ; une forme pose la marque et ferme la bulle ; « Vide » barre la case ✕, « Effacer » retire la marque, « Plusieurs » transforme la bulle en pinceau. « Effacer » sous la grille demande confirmation avant de tout vider. Le bouton ✎ Crayon pose des pièces en hypothèse (pointillés, doublons permis), jamais envoyées : seules les pièces normales comptent quand on propose. Un encart « Nouveau » présente la fonction une fois.
+Sur la grille à deviner (duel, IA, salles) : toucher une case ouvre une bulle (couleur, puis forme, puis actions). Une couleur seule pose ● ; une forme pose la marque et ferme la bulle ; « Vide » barre la case ✕, « Effacer » retire la marque, « Plusieurs » transforme la bulle en pinceau. Onglet « Rayon » : noter le trajet d'un rayon dans la case (droit ou en virage) ; « Tracer » (ou glisser à la souris) le dessine sur plusieurs cases, au doigt en touchant ou glissant d'une case à l'autre. « Effacer » sous la grille demande confirmation avant de tout vider. Le bouton ✎ Crayon pose des pièces en hypothèse (pointillés, doublons permis), jamais envoyées : seules les pièces normales comptent quand on propose. Un encart « Nouveau » présente la fonction une fois.
 
 ## Contre l'IA
 

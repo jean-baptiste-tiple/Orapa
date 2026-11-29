@@ -26,7 +26,7 @@ const saveDraft = () => save(tabStore, 'eclats-room-draft-' + code, draft);
 let V = null, offset = 0, missing = false, busy = false;
 const UI = { sel: null, hover: null, mode: 'ray', hl: null, confirm: false, msg: null, rules: false, copied: false, watch: null, joinErr: null };
 // Brouillon au crayon (bulle de marquage, pièces en hypothèse), comme dans le duel.
-const sketch = createSketch({ ui: UI, draft: () => draft, save: () => saveDraft(), render: () => render(), ext: () => V?.ext, board: 'secret', prefs, savePrefs });
+const sketch = createSketch({ ui: UI, draft: () => draft, save: () => saveDraft(), render: () => render(), ext: () => V?.ext, board: 'secret', prefs, savePrefs, allowDraw: () => !!V && V.phase !== 'lobby' && !(UI.mode === 'probe' && myState().canAsk) });
 const now = () => Date.now() + offset;
 const P = id => V.players.find(p => p.id === id) || { name: '?', color: '#888', id };
 const nameOf = id => id === me ? 'toi' : esc(P(id).name);
@@ -316,7 +316,7 @@ function renderGame() {
       <div class="phead"><h2>La carte à trouver</h2><span class="muted" style="font-size:13px">${over ? 'Vraie carte en pointillés' : shared ? 'Rayons de toute la table' : 'Tes rayons seulement'}</span></div>
       ${boardSvg({ id: 'secret', aria: 'Carte à trouver', marks: draft.marks, labels: L.L, hlLabels, clickLabels: s.canAsk && UI.mode === 'ray' && !UI.sel,
         ghost: sketch.ghost(UI.hover), cellHl: probeHover || sketch.cell(), probes: qs.filter(q => q.kind === 'probe').map(q => ({ x: q.x, y: q.y, color: q.a.color })),
-        under: over && V.secret ? piecesSvg(V.secret.map, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && s.canAsk ? null : UI.hover)}</g>` }).replace(/^/, '<div class="bwrap">') + sketch.bubbleHtml() + '</div>'}
+        under: over && V.secret ? piecesSvg(V.secret.map, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && s.canAsk ? null : UI.hover)}</g>` }).replace(/^/, `<div class="bwrap ${sketch.tracing() ? 'tracing' : ''}">`) + sketch.bubbleHtml() + '</div>'}
       ${sketch.tipHtml()}${draftBarHtml()}
     </section>
     <div class="stack a-mine">
@@ -407,6 +407,7 @@ function renderRules() {
   <ul><li><b>Pièces sûres</b> : choisis une pièce sous la grille et pose-la. Ce sont elles que tu proposes comme solution.</li>
   <li><b>✎ Crayon</b> : les pièces posées deviennent des hypothèses en pointillés, autant que tu veux (même plusieurs fois la même). Elles ne sont jamais envoyées.</li>
   <li><b>Marquer une case</b> : touche une case vide. Une bulle s'ouvre : choisis la couleur supposée (ou ?) puis la forme (● occupée, ■ pleine, ou un triangle). ✕ = case vide. Épingle la bulle pour marquer plusieurs cases d'affilée.</li>
+  <li><b>Trajet d'un rayon</b> : dans la bulle, onglet « Rayon », note le passage du rayon dans la case (droit ou qui tourne). Pour plusieurs cases : « Tracer », puis glisse ou touche les cases une à une. À la souris, glisser d'une case à l'autre trace directement.</li>
   <li>Au clavier : survole une case et tape X pour la barrer ; bulle ouverte, 1 à 6 choisissent la forme.</li></ul>
   <h3>Les rayons</h3>
   <ul><li>Un rayon part d'un des 36 repères du bord et avance tout droit. Face en biais : il tourne à 90°. Face droite : demi-tour.</li>
@@ -547,3 +548,6 @@ document.addEventListener('keydown', ev => {
 
 render();
 loop();
+
+// Tracés de rayon au glissé (souris partout ; au doigt en mode tracé).
+for (const [evt, type] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) document.addEventListener(evt, ev => sketch.pointer(type, ev));

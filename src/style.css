@@ -344,3 +344,13 @@ svg.board .lbl.pair rect{stroke:var(--fg);stroke-width:3px}
 .skfoot .btn{padding:6px 14px;font-size:13px;margin-left:auto}
 svg.board[data-board="opp"],svg.board[data-board="secret"]{cursor:pointer}
 @media (max-width:420px){.ghost.pen span{display:none}}
+/* Rayon dans la bulle : onglets Forme | Rayon, mode tracé */
+.btabs{width:58px;flex:none;display:flex;flex-direction:column;gap:2px}
+.btabs button{border:0;background:none;padding:1px 4px;border-radius:5px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);text-align:left}
+.btabs button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent)}
+.bprev + .bprev{margin-left:-2px}
+.bwrap.tracing svg.board{touch-action:none;cursor:crosshair}
+.bubble.tracing{border-style:dashed}
+.bubble.tracing .bhead .muted{font-size:12px}
+.bubble.tracing .bhead{flex-wrap:wrap}
+.bubble.tracing .bhead .muted{order:3;width:100%;padding-left:0}
