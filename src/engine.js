@@ -119,9 +119,22 @@ export function probe(g, x, y) {
   return { text: `pièce ${{ R: 'rouge', Y: 'jaune', B: 'bleue', W: 'blanche', T: 'transparente' }[c.col]}`, color: { R: 'rouge', Y: 'jaune', B: 'bleu', W: 'blanc', T: 'incolore' }[c.col] };
 }
 
-export function hiddenPieces(list) {
+// Règle « aucune pièce entièrement cachée derrière une autre » : chaque pièce doit être visible en ligne droite
+// depuis au moins un repère du bord, c'est-à-dire être la première pièce qu'un rayon tiré tout droit rencontre.
+// (Une pièce qu'on n'atteint qu'après un rebond sur une autre est considérée comme cachée.)
+export function visiblePieces(list) {
   const g = grid(list), seen = new Set();
-  for (const e of ENTRIES) for (const p of trace(g, e.label).pids) seen.add(p);
+  for (const e of ENTRIES) {
+    let x, y, dx, dy;
+    if (e.side === 'T') { x = e.i; y = 0; dx = 0; dy = 1; } else if (e.side === 'B') { x = e.i; y = H - 1; dx = 0; dy = -1; }
+    else if (e.side === 'L') { x = 0; y = e.i; dx = 1; dy = 0; } else { x = W - 1; y = e.i; dx = -1; dy = 0; }
+    while (inside(x, y) && !g[y][x]) { x += dx; y += dy; }
+    if (inside(x, y)) seen.add(g[y][x].pid);
+  }
+  return seen;
+}
+export function hiddenPieces(list) {
+  const seen = visiblePieces(list);
   return list.filter(p => !seen.has(p.id)).map(p => p.id);
 }
 export function checkMap(list, ext) {

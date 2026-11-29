@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PIECES, ENTRIES, grid, trace, randomMap, checkMap, sameMap, derive, auditAnswers, probe, touchingPieces } from '../src/engine.js';
+import { PIECES, ENTRIES, grid, trace, randomMap, checkMap, sameMap, derive, auditAnswers, probe, touchingPieces, hiddenPieces, canPlace } from '../src/engine.js';
 
 const ALL = { T: true, K: true };
 const at = (id, x, y, rot = 0, flip = 0) => ({ id, x, y, rot, flip });
@@ -78,3 +78,26 @@ test('audit : une réponse mensongère est repérée', () => {
 });
 
 function pick(r) { return { exit: r.exit, color: r.color }; }
+
+test('règle de visibilité : une pièce atteinte seulement après un rebond est cachée', () => {
+  // Cherche une carte où toutes les pièces sont touchées par un rayon, mais l'une seulement après un rebond.
+  let found = null;
+  const ids = ['R', 'Y', 'B', 'W1', 'W2'];
+  const rnd = n => Math.floor(Math.random() * n);
+  for (let t = 0; t < 200000 && !found; t++) {
+    const list = [];
+    for (const id of ids) {
+      for (let k = 0; k < 40; k++) {
+        const p = at(id, rnd(9), rnd(7), rnd(4), rnd(2));
+        if (canPlace(list, p) && touchingPieces([...list, p]).size === 0) { list.push(p); break; }
+      }
+    }
+    if (list.length !== ids.length) continue;
+    const g = grid(list), reached = new Set();
+    for (const e of ENTRIES) for (const id of trace(g, e.label).pids) reached.add(id);
+    if (reached.size === ids.length && hiddenPieces(list).length) found = list;
+  }
+  assert.ok(found, 'aucun exemple trouvé');
+  assert.equal(checkMap(found, null).ok, false);
+  for (let i = 0; i < 30; i++) assert.equal(hiddenPieces(randomMap({ T: true, K: true })).length, 0);
+});

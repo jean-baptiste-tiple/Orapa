@@ -287,7 +287,7 @@ function renderSetup() {
   const chk = checkMap(rec.mine, rec.ext), n = activeDefs(rec.ext).length, locked = rec.ready;
   const checks = [[chk.complete, `${rec.mine.length} pièce${rec.mine.length > 1 ? 's' : ''} posée${rec.mine.length > 1 ? 's' : ''} sur ${n}`],
     [chk.touching.size === 0, chk.touching.size ? 'Deux pièces se collent par une face droite' : 'Aucune pièce collée à une autre'],
-    [rec.mine.length > 0 && chk.hidden.length === 0, chk.hidden.length ? 'Une pièce est cachée derrière une autre' : 'Chaque pièce peut être touchée par un rayon']];
+    [rec.mine.length > 0 && chk.hidden.length === 0, chk.hidden.length ? `${chk.hidden.length > 1 ? 'Des pièces sont cachées' : 'Une pièce est cachée'} derrière les autres : elle doit être visible en ligne droite depuis un bord` : 'Chaque pièce est visible en ligne droite depuis un bord']];
   const test = UI.testShot ? trace(grid(rec.mine), UI.testShot) : null;
   const L = test ? { [UI.testShot]: { color: test.color, in: true, out: test.exit === UI.testShot } } : null;
   if (test && test.exit && test.exit !== UI.testShot) L[test.exit] = { color: test.color, out: true };
@@ -299,7 +299,7 @@ function renderSetup() {
   <div style="margin-bottom:14px"><h1>${me()}, cache tes pièces</h1><p class="muted">${rec.ai ? `${opp()}, l'IA, a déjà caché les siennes. Il ne voit pas ta carte : il va la deviner avec ses rayons, comme toi.` : `${rec.opp ? opp() : 'Ton adversaire'} ne verra jamais ta carte. Il va la deviner avec ses rayons.`}</p></div>
   <div class="setup">
     <section class="panel">
-      ${boardSvg({ id: 'setup', aria: 'Ma carte', pieces: rec.mine, bad: chk.touching, ghost: locked ? null : ghostFor(rec.mine, 'setup'), clickLabels: true, rays: test ? [{ pts: test.pts, color: test.color, emph: true }] : [], labels: L })}
+      ${boardSvg({ id: 'setup', aria: 'Ma carte', pieces: rec.mine, bad: new Set([...chk.touching, ...chk.hidden]), ghost: locked ? null : ghostFor(rec.mine, 'setup'), clickLabels: true, rays: test ? [{ pts: test.pts, color: test.color, emph: true }] : [], labels: L })}
       <p class="hint">${test ? `Essai depuis <b>${UI.testShot}</b> : ${test.exit ? `ressort en <b>${test.exit}</b>, <b>${test.color}</b>` : '<b>absorbé</b>'}. ` : ''}Astuce : clique un repère du bord pour voir le trajet d'un rayon dans ta carte.</p>
     </section>
     <div class="stack">
@@ -455,7 +455,7 @@ function renderRules() {
     return `<span style="width:100%">${sw(a)} ${lab} → <b>${a}</b> · ${sw(b)} + blanc → <b>${b}</b></span>`;
   }).join('')}</div>
   <h3 style="margin-top:16px">Poser sa carte</h3>
-  <ul><li>Les pièces suivent la grille et restent dans le plateau.</li><li>Deux pièces ne se collent pas par une face droite (un coin, ça va).</li><li>Aucune pièce ne doit être cachée : chacune doit pouvoir être touchée par un rayon.</li></ul>`;
+  <ul><li>Les pièces suivent la grille et restent dans le plateau.</li><li>Deux pièces ne se collent pas par une face droite (un coin, ça va).</li><li>Aucune pièce ne doit être cachée derrière les autres : chacune doit être visible en ligne droite depuis au moins un repère du bord (un rayon tiré tout droit la touche en premier, sans rebond).</li></ul>`;
 }
 
 // ---------- Actions ----------
