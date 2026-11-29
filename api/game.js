@@ -1,6 +1,7 @@
 // Relais temps réel des parties, sur Vercel + Upstash Redis (API REST, sans dépendance).
 // GET  /api/game?health=1                       → { ok } : le relais est-il configuré ?
-// GET  /api/game?code=X&client=ID&since=N       → { msgs, next, peers, log } (since=-1 : premier appel)
+// GET  /api/game?code=X&client=ID&since=N[&beat=1] → { msgs, next, peers?, log } (since=-1 : premier appel)
+//      beat=1 (toutes les ~5 s) : signale la présence et renvoie les joueurs en ligne ; sinon une seule commande Redis.
 // POST /api/game { code, client, msg }          → { ok } ou { rejected, log }
 // Le serveur garde le journal officiel de chaque partie et refuse un coup joué hors de son tour
 // ou au nom de l'autre joueur. Les cartes ne transitent jamais (seulement questions et réponses).
@@ -11,7 +12,7 @@ const env = (...names) => names.map(n => process.env[n]).find(Boolean);
 const URL_ = env('STORAGE_KV_REST_API_URL', 'KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL');
 const TOKEN = env('STORAGE_KV_REST_API_TOKEN', 'KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN');
 const TTL = 60 * 60 * 24; // une partie s'efface 24 h après le dernier coup
-const PRESENCE_MS = 6000;
+const PRESENCE_MS = 12000; // battement de présence toutes les ~5 s côté page
 
 async function redis(cmds) {
   const r = await fetch(`${URL_}/pipeline`, {
@@ -48,14 +49,17 @@ export default async function handler(req, res) {
   try {
     if (isGet) {
       const since = Number(req.query.since ?? -1), now = Date.now();
-      // Appel courant : 3 commandes Redis seulement (quota gratuit Upstash compté en commandes).
-      const first = since < 0;
-      const [, msgs, pres, len, log] = await redis([
-        ['HSET', k(code, 'p'), client, String(now)], ['LRANGE', k(code, 'm'), String(Math.max(since, 0)), '-1'], ['HGETALL', k(code, 'p')],
+      // Quota Upstash compté en commandes : un appel courant n'en coûte qu'une (lecture des messages).
+      // La présence (2 commandes de plus) ne passe qu'avec beat=1, environ toutes les 5 s.
+      const first = since < 0, beat = first || req.query.beat === '1';
+      const [msgs, ...rest] = await redis([
+        ['LRANGE', k(code, 'm'), String(Math.max(since, 0)), '-1'],
+        ...(beat ? [['HSET', k(code, 'p'), client, String(now)], ['HGETALL', k(code, 'p')]] : []),
         ...(first ? [['LLEN', k(code, 'm')], ['LRANGE', k(code, 'log'), '0', '-1'], ['EXPIRE', k(code, 'p'), String(TTL)]] : []),
       ]);
-      const peers = [];
-      for (let i = 0; i < (pres || []).length; i += 2) if (pres[i] !== client && now - Number(pres[i + 1]) < PRESENCE_MS) peers.push(pres[i]);
+      const [, pres, len, log] = beat ? rest : [];
+      let peers;
+      if (beat) { peers = []; for (let i = 0; i < (pres || []).length; i += 2) if (pres[i] !== client && now - Number(pres[i + 1]) < PRESENCE_MS) peers.push(pres[i]); }
       return res.json({ msgs: first ? [] : parse(msgs), next: first ? len : since + (msgs || []).length, peers, log: first ? parse(log) : undefined });
     }
 

@@ -34,8 +34,13 @@ const isHost = () => V && V.host === me;
 const n = () => activeDefs(V.ext).length;
 
 // ---------- Réseau ----------
-function adopt(view, force = false) {
+// Joueurs en ligne : appris par le battement de présence (~toutes les 5 s) ou par la réponse à une action.
+let onlineSet = null;
+function adopt(view, force = false, online) {
   if (!view) return;
+  if (online) onlineSet = new Set(online);
+  else if (!onlineSet || force) onlineSet = new Set(view.players.filter(p => p.online).map(p => p.id));
+  view.players.forEach(p => { p.online = p.id === me || onlineSet.has(p.id); });
   offset = view.now - Date.now();
   const changed = force || !V || view.v !== V.v || JSON.stringify(view.players) !== JSON.stringify(V.players);
   if (view.phase === 'over' && V && V.phase !== 'over') { UI.msg = null; UI.confirm = false; UI.sel = null; }
@@ -56,20 +61,26 @@ let wake = null, lastActive = Date.now();
 const pause = ms => new Promise(r => { const t = setTimeout(r, ms); wake = () => { clearTimeout(t); wake = null; r(); }; });
 addEventListener('pointerdown', () => { lastActive = Date.now(); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake?.(); });
+// Rythme d'interrogation (1 commande Redis par appel, 3 avec le battement de présence toutes les 5 s) :
+// Course 3 s (ses propres réponses arrivent aussitôt, seul le classement des autres en dépend) · Table 1,5 s · salle 2 s.
+let lastBeat = 0;
 async function loop() {
   for (;;) {
     if (!busy) {
-      const r = await backend.poll(code, me, V ? V.v : -1);
+      const beat = Date.now() - lastBeat > 5000;
+      if (beat) lastBeat = Date.now();
+      const r = await backend.poll(code, me, V ? V.v : -1, beat);
       if (r.error === 'missing') { missing = true; render(); return; }
-      if (r.view) adopt(r.view);
-      else if (r.same && V) {
-        const on = new Set(r.online);
+      if (r.view) adopt(r.view, false, r.online);
+      else if (r.same && V && r.online) {
+        onlineSet = new Set(r.online);
+        const on = onlineSet;
         const now2 = V.players.map(p => p.id === me || on.has(p.id));
         if (now2.some((o, i) => o !== V.players[i].online)) { V.players.forEach((p, i) => { p.online = now2[i]; }); render(); }
       }
     }
     const over = V && V.phase === 'over', idle = Date.now() - lastActive;
-    let d = document.hidden ? 4000 : V && V.phase === 'play' ? (V.mode === 'table' ? 1000 : 1500) : 1500;
+    let d = document.hidden ? 5000 : V && V.phase === 'play' ? (V.mode === 'table' ? 1500 : 3000) : 2000;
     if (idle > 20 * 60000) d = 30000;
     if (over && idle > 10 * 60000) return; // partie finie depuis longtemps : on arrête d'interroger
     await pause(d);

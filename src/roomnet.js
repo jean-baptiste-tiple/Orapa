@@ -31,7 +31,7 @@ function serverBackend() {
   return {
     kind: 'online',
     act: (code, player, action) => call('api/room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, player, action }) }),
-    poll: (code, player, v) => call(`api/room?code=${code}&player=${encodeURIComponent(player)}&v=${v ?? -1}`),
+    poll: (code, player, v, beat) => call(`api/room?code=${code}&player=${encodeURIComponent(player)}&v=${v ?? -1}${beat ? '&beat=1' : ''}`),
   };
 }
 
@@ -70,7 +70,7 @@ function localBackend() {
       const st = read(key(code));
       if (!st) return { error: 'missing' };
       if (v === st.v) return { same: true, online: onlineOf(code, player, now) };
-      return { view: view(st, player, now, onlineOf(code, player, now)) };
+      return { view: view(st, player, now, onlineOf(code, player, now)), online: onlineOf(code, player, now) };
     },
   };
 }

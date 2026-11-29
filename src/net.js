@@ -15,11 +15,12 @@ export function connect(online, code, clientId, handlers) {
 }
 
 // Rythme d'interrogation du serveur (chaque appel coûte 3 commandes Redis) :
+// Chaque appel coûte 1 commande Redis, 3 avec le battement de présence (toutes les 5 s).
 // 1 s page visible · 0,35 s juste après un coup · 4 s onglet caché · 30 s après 20 min sans activité
 // · arrêt complet 2 min après la fin de partie. Un clic, une touche ou le retour sur l'onglet relance aussitôt.
 const IDLE_MS = 20 * 60 * 1000, IDLE_DELAY = 30000, AFTER_OVER_MS = 2 * 60 * 1000;
 function connectHttp(code, clientId, { onMessage, onPeers, onLog }) {
-  let since = -1, queue = Promise.resolve(), stopped = false, wake = null, fastUntil = 0, lastActive = Date.now(), over = false;
+  let lastBeat = 0, since = -1, queue = Promise.resolve(), stopped = false, wake = null, fastUntil = 0, lastActive = Date.now(), over = false;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pause = ms => new Promise(r => {
     const t = ms === Infinity ? null : setTimeout(r, ms);
@@ -40,14 +41,16 @@ function connectHttp(code, clientId, { onMessage, onPeers, onLog }) {
   async function poll() {
     while (!stopped) {
       try {
-        const r = await fetch(`api/game?code=${code}&client=${clientId}&since=${since}`, { cache: 'no-store' });
+        const beat = Date.now() - lastBeat > 5000;
+        if (beat) lastBeat = Date.now();
+        const r = await fetch(`api/game?code=${code}&client=${clientId}&since=${since}${beat ? '&beat=1' : ''}`, { cache: 'no-store' });
         if (r.ok) {
           const j = await r.json();
           if (j.log) onLog(j.log, false);
           since = j.next;
           if (j.msgs.some(m => m.from !== clientId)) lastActive = Date.now();
           for (const m of j.msgs) if (m.from !== clientId) await onMessage(m);
-          onPeers(j.peers);
+          if (j.peers) onPeers(j.peers);
         }
       } catch { /* réseau coupé : on réessaie */ }
       await pause(delay());

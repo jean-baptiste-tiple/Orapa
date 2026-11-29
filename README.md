@@ -47,7 +47,7 @@ Accueil → « À plusieurs » → « Créer une salle », puis partager le lien
 - **Course** : tout le monde cherche en même temps et ne voit que ses réponses. Score = temps + 15 s par question + pénalité par proposition fausse (1, 2 ou 3 min, 2 par défaut). Le plus petit score gagne ; le classement est en direct.
 - **Table ouverte** : chacun son tour, toutes les questions sont publiques, proposition fausse = éliminé. Quand quelqu'un trouve, le tour de table se termine (plusieurs gagnants possibles). Pas de chrono ; un joueur inactif depuis 2 min peut voir son tour passé.
 
-La carte est tirée et gardée par le serveur (`api/room.js`) : aucun joueur ne peut la lire. Son empreinte est affichée au départ et vérifiée à la fin. Consommation Redis : 3 commandes par interrogation (environ toutes les 1 à 1,5 s par joueur).
+La carte est tirée et gardée par le serveur (`api/room.js`) : aucun joueur ne peut la lire. Son empreinte est affichée au départ et vérifiée à la fin.
 
 En local sans la fonction serveur, la salle tourne dans le navigateur et se partage entre onglets (la carte y est lisible : mode test uniquement).
 
@@ -66,4 +66,4 @@ Sans la fonction serveur, le jeu passe en mode test local : ouvre http://localho
 2. Dans le projet Vercel, onglet **Storage** → **Upstash** (Redis, offre gratuite) → créer la base et la connecter au projet. Vercel ajoute seul les variables `STORAGE_KV_REST_API_URL` et `STORAGE_KV_REST_API_TOKEN` (les noms sans préfixe `KV_REST_API_*` ou `UPSTASH_REDIS_REST_*` sont aussi reconnus).
 3. Redéployer une fois pour que la fonction voie ces variables. Vérification : `https://<ton-site>/api/game?health=1` doit renvoyer `{"ok":true}`.
 
-Consommation : environ 3 commandes Redis par seconde et par joueur connecté, soit à peu près 20 000 commandes par heure de jeu à deux. Le quota gratuit d'Upstash est compté en commandes par mois : vérifier le chiffre actuel dans son tableau de bord.
+Consommation Redis : chaque interrogation coûte 1 commande, 3 avec le battement de présence (toutes les 5 s). Duel : environ 1 interrogation par seconde et par joueur. Course : toutes les 3 s. Table ouverte : toutes les 1,5 s. Soit environ 10 000 commandes par heure de jeu, même à 6. Le quota gratuit d'Upstash (500 000 commandes par mois) est visible dans son tableau de bord.

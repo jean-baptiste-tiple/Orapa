@@ -1,7 +1,8 @@
 // Salles à plusieurs, sur Vercel + Upstash Redis (API REST, sans dépendance).
 // Le serveur tire la carte secrète, répond aux questions et tient le classement : aucun joueur ne peut voir la carte.
 // GET  /api/room?health=1                          → { ok }
-// GET  /api/room?code=X&player=ID&v=N              → { same: true } si rien n'a changé depuis la version N, sinon { view }
+// GET  /api/room?code=X&player=ID&v=N[&beat=1]     → { same: true } si rien n'a changé depuis la version N, sinon { view }
+//      beat=1 (toutes les ~5 s) : présence + liste des joueurs en ligne (online) ; sinon une seule commande Redis.
 // POST /api/room { code, player, action }          → { ok, reply, view } ou { error, view }
 //      action.type = create (code libre) | join | settings | start | ask | guess | pass | skip | giveup | end | next
 import { createHash } from 'node:crypto';
@@ -11,7 +12,7 @@ const env = (...names) => names.map(n => process.env[n]).find(Boolean);
 const URL_ = env('STORAGE_KV_REST_API_URL', 'KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL');
 const TOKEN = env('STORAGE_KV_REST_API_TOKEN', 'KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN');
 const TTL = 60 * 60 * 24;
-const PRESENCE_MS = 8000;
+const PRESENCE_MS = 12000; // battement de présence toutes les ~5 s côté page
 
 async function redis(cmds) {
   const r = await fetch(`${URL_}/pipeline`, {
@@ -43,12 +44,13 @@ export default async function handler(req, res) {
 
   try {
     if (isGet) {
-      // 3 commandes Redis par appel (quota gratuit Upstash compté en commandes).
-      const [, raw, pres] = await redis([['HSET', k(code, 'seen'), player, String(now)], ['GET', k(code, 'state')], ['HGETALL', k(code, 'seen')]]);
+      // Quota Upstash compté en commandes : 1 par appel, 3 avec le battement de présence (beat=1, ~toutes les 5 s).
+      const beat = req.query.beat === '1' || Number(req.query.v ?? -1) < 0;
+      const [raw, , pres] = await redis([['GET', k(code, 'state')], ...(beat ? [['HSET', k(code, 'seen'), player, String(now)], ['HGETALL', k(code, 'seen')]] : [])]);
       if (!raw) return res.status(404).json({ error: 'introuvable' });
-      const st = JSON.parse(raw);
-      if (Number(req.query.v) === st.v) return res.json({ same: true, online: online(pres, player, now) });
-      return res.json({ view: view(st, player, now, online(pres, player, now)) });
+      const st = JSON.parse(raw), on = beat ? online(pres, player, now) : undefined;
+      if (Number(req.query.v) === st.v) return res.json({ same: true, online: on });
+      return res.json({ view: view(st, player, now, on || []), online: on });
     }
 
     if (req.method !== 'POST') return res.status(405).end();
