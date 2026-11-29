@@ -1,8 +1,9 @@
 // Interface du mode à plusieurs (?r=CODE) : salle d'attente, Course, Table ouverte, résultats.
 // Le serveur (ou le mode test local) détient la carte et l'état ; cette page l'interroge, affiche et envoie les actions.
-import { activeDefs, grid, canPlace, cellName, COLOR_NAME, MIX_TABLE, canonical, inside } from './engine.js';
+import { activeDefs, cellName, COLOR_NAME, MIX_TABLE, canonical, inside } from './engine.js';
 import { PENALTIES, IDLE_SKIP_MS, raceScore } from './room.js';
 import { roomBackend, detectRoomServer, playerId, newRoomCode } from './roomnet.js';
+import { createSketch } from './sketch.js';
 import { esc, C, M, piecesSvg, boardSvg, miniSvg, tok, sw, ic, ICON, dots, legendHtml, labelData } from './draw.js';
 
 const online = await detectRoomServer();
@@ -24,6 +25,8 @@ const saveDraft = () => save(tabStore, 'eclats-room-draft-' + code, draft);
 // ---------- État ----------
 let V = null, offset = 0, missing = false, busy = false;
 const UI = { sel: null, hover: null, mode: 'ray', hl: null, confirm: false, msg: null, rules: false, copied: false, watch: null, joinErr: null };
+// Brouillon au crayon (bulle de marquage, pièces en hypothèse), comme dans le duel.
+const sketch = createSketch({ ui: UI, draft: () => draft, save: () => saveDraft(), render: () => render(), ext: () => V?.ext, board: 'secret', prefs, savePrefs });
 const now = () => Date.now() + offset;
 const P = id => V.players.find(p => p.id === id) || { name: '?', color: '#888', id };
 const nameOf = id => id === me ? 'toi' : esc(P(id).name);
@@ -282,15 +285,11 @@ function draftBarHtml() {
       <button class="ibtn" data-act="rot" title="Tourner (R)" aria-label="Tourner" ${UI.sel ? '' : 'disabled'}>${ic('rotate')}</button>
       <button class="ibtn" data-act="flip" title="Retourner (F)" aria-label="Retourner" ${UI.sel ? '' : 'disabled'}>${ic('flip')}</button>
       <button class="ibtn" data-act="remove" title="Retirer la pièce en main (Suppr)" aria-label="Retirer" ${UI.sel ? '' : 'disabled'}>${ic('x')}</button>
-      <button class="ghost" data-act="cleardraft">${ic('trash')}Effacer</button>
+      ${sketch.pencilBtn()}
+      <button class="ghost" data-act="cleardraft" title="Tout effacer du brouillon : pièces, crayon, marques">${ic('trash')}Effacer</button>
     </div>
   </div>
-  <p class="hint">${UI.sel ? 'Pièce en main : clique dans la grille pour la poser.' : 'Pose tes hypothèses sur la grille ; clique une case vide pour la barrer ✕. Personne ne voit ton brouillon.'}</p>`;
-}
-function ghostFor(list) {
-  if (!UI.sel || !UI.hover) return null;
-  const p = { ...UI.sel, x: UI.hover.x, y: UI.hover.y };
-  return { p, ok: canPlace(list, p) };
+  <p class="hint">${UI.sel ? (sketch.S.pencil ? 'Pièce au crayon : clique dans la grille pour poser cette hypothèse.' : 'Pièce en main : clique dans la grille pour la poser.') : sketch.S.pencil ? 'Crayon actif : les pièces posées sont des hypothèses (pointillés), jamais envoyées.' : 'Touche une case pour noter sa couleur et sa forme possibles, ou la barrer ✕. Personne ne voit ton brouillon.'}</p>`;
 }
 
 function renderGame() {
@@ -306,7 +305,7 @@ function renderGame() {
   const shared = V.mode === 'table' || watch;
   const side = V.mode === 'race' ? raceBoardHtml() : tableOrderHtml();
   $('#app').innerHTML = `<div class="turnbar">${turnHtml()}
-    ${UI.confirm && s.canGuess ? `<div class="confirm"><p><b>Tu proposes ton brouillon comme solution.</b> ${V.mode === 'race' ? `S'il y a une erreur : +${penTxt(V.penalty)} sur ton score, et tu continues.` : 'S\'il y a la moindre erreur, tu es éliminé.'}</p><div class="row"><button class="btn danger" data-act="submit">Oui, je propose</button><button class="btn" data-act="cancel">Pas encore</button></div></div>` : ''}
+    ${UI.confirm && s.canGuess ? `<div class="confirm"><p><b>Tu proposes ton brouillon comme solution.</b> ${draft.pencil?.length ? `Tes ${draft.pencil.length} pièce${draft.pencil.length > 1 ? 's' : ''} au crayon ne compte${draft.pencil.length > 1 ? 'nt' : ''} pas. ` : ''}${V.mode === 'race' ? `S'il y a une erreur : +${penTxt(V.penalty)} sur ton score, et tu continues.` : 'S\'il y a la moindre erreur, tu es éliminé.'}</p><div class="row"><button class="btn danger" data-act="submit">Oui, je propose</button><button class="btn" data-act="cancel">Pas encore</button></div></div>` : ''}
     ${UI.msg ? `<div class="notice">${UI.msg}</div>` : ''}</div>
   <div class="game room">
     <section class="panel a-hist">
@@ -316,9 +315,9 @@ function renderGame() {
     <section class="panel a-opp ${s.canAsk || s.canGuess ? 'ring' : ''}">
       <div class="phead"><h2>La carte à trouver</h2><span class="muted" style="font-size:13px">${over ? 'Vraie carte en pointillés' : shared ? 'Rayons de toute la table' : 'Tes rayons seulement'}</span></div>
       ${boardSvg({ id: 'secret', aria: 'Carte à trouver', marks: draft.marks, labels: L.L, hlLabels, clickLabels: s.canAsk && UI.mode === 'ray' && !UI.sel,
-        ghost: ghostFor(draft.hyp), cellHl: probeHover, probes: qs.filter(q => q.kind === 'probe').map(q => ({ x: q.x, y: q.y, color: q.a.color })),
-        under: over && V.secret ? piecesSvg(V.secret.map, { ghostly: true }) : '', over: piecesSvg(draft.hyp, { opacity: .92 }) })}
-      ${draftBarHtml()}
+        ghost: sketch.ghost(UI.hover), cellHl: probeHover || sketch.cell(), probes: qs.filter(q => q.kind === 'probe').map(q => ({ x: q.x, y: q.y, color: q.a.color })),
+        under: over && V.secret ? piecesSvg(V.secret.map, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && s.canAsk ? null : UI.hover)}</g>` }).replace(/^/, '<div class="bwrap">') + sketch.bubbleHtml() + '</div>'}
+      ${sketch.tipHtml()}${draftBarHtml()}
     </section>
     <div class="stack a-mine">
       <section class="panel">
@@ -404,6 +403,11 @@ function renderRules() {
     <li>Proposition fausse : tu es éliminé (tu continues à suivre la partie).</li>
     <li>Quand quelqu'un trouve, les joueurs suivants du même tour peuvent encore proposer leur solution. Ensuite la partie s'arrête : plusieurs gagnants sont possibles.</li>
     <li>Pas de chrono. Si un joueur ne joue plus depuis 2 min, n'importe qui peut passer son tour.</li></ul>`}
+  <h3>Ton brouillon</h3>
+  <ul><li><b>Pièces sûres</b> : choisis une pièce sous la grille et pose-la. Ce sont elles que tu proposes comme solution.</li>
+  <li><b>✎ Crayon</b> : les pièces posées deviennent des hypothèses en pointillés, autant que tu veux (même plusieurs fois la même). Elles ne sont jamais envoyées.</li>
+  <li><b>Marquer une case</b> : touche une case vide. Une bulle s'ouvre : choisis la couleur supposée (ou ?) puis la forme (● occupée, ■ pleine, ou un triangle). ✕ = case vide. Épingle la bulle pour marquer plusieurs cases d'affilée.</li>
+  <li>Au clavier : survole une case et tape X pour la barrer ; bulle ouverte, 1 à 6 choisissent la forme.</li></ul>
   <h3>Les rayons</h3>
   <ul><li>Un rayon part d'un des 36 repères du bord et avance tout droit. Face en biais : il tourne à 90°. Face droite : demi-tour.</li>
   <li>Il prend la couleur de chaque pièce touchée, une fois par couleur. Le blanc éclaircit. La transparente renvoie sans colorer. La noire absorbe.</li>
@@ -423,13 +427,6 @@ async function ask(q) {
   const r = await act({ type: 'ask', ...q });
   if (r.error) { UI.msg = 'Action refusée : ce n\'est peut-être plus ton tour.'; render(); }
 }
-function editorClick(x, y) {
-  const list = draft.hyp;
-  if (UI.sel) { const p = { ...UI.sel, x, y }; if (canPlace(list, p)) { list.push(p); UI.sel = null; saveDraft(); } render(); return; }
-  const c = grid(list)[y][x];
-  if (c) { const i = list.findIndex(p => p.id === c.pid), p = list[i]; list.splice(i, 1); UI.sel = { id: p.id, rot: p.rot, flip: p.flip }; saveDraft(); render(); return; }
-  const k = x + ',' + y, i = draft.marks.indexOf(k); i >= 0 ? draft.marks.splice(i, 1) : draft.marks.push(k); saveDraft(); render();
-}
 function cellFromEvent(svg, ev) {
   const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
   const q = pt.matrixTransform(svg.getScreenCTM().inverse());
@@ -439,6 +436,7 @@ function cellFromEvent(svg, ev) {
 
 document.addEventListener('click', async ev => {
   const t = ev.target, a = t.closest('[data-act]')?.dataset.act;
+  if (V && V.isPlayer && V.phase !== 'lobby' && sketch.click(t)) return;
   if (a) {
     if (a === 'theme') { prefs.ui = prefs.ui === 'dark' ? 'light' : 'dark'; savePrefs(); }
     if (a === 'sound') { prefs.sound = prefs.sound === false; savePrefs(); if (prefs.sound) beep(); }
@@ -453,7 +451,7 @@ document.addEventListener('click', async ev => {
     if (a === 'rot' && UI.sel) UI.sel.rot = (UI.sel.rot + 1) % 4;
     if (a === 'flip' && UI.sel) UI.sel.flip = UI.sel.flip ? 0 : 1;
     if (a === 'remove') UI.sel = null;
-    if (a === 'cleardraft') { draft.hyp = []; draft.marks = []; UI.sel = null; saveDraft(); }
+    if (a === 'cleardraft') sketch.clear();
     if (a === 'guess') UI.confirm = true;
     if (a === 'cancel') UI.confirm = false;
     if (a === 'submit') {
@@ -487,9 +485,7 @@ document.addEventListener('click', async ev => {
   }
   const pick = t.closest('[data-pick]');
   if (pick) {
-    const id = pick.dataset.pick;
-    if (UI.sel && UI.sel.id === id) UI.sel = null;
-    else { const i = draft.hyp.findIndex(p => p.id === id); let rot = 0, flip = 0; if (i >= 0) { ({ rot, flip } = draft.hyp[i]); draft.hyp.splice(i, 1); saveDraft(); } UI.sel = { id, rot, flip }; }
+    sketch.pick(pick.dataset.pick);
     render(); return;
   }
   const lbl = t.closest('[data-label]');
@@ -500,7 +496,7 @@ document.addEventListener('click', async ev => {
   if (svg && V?.phase !== 'lobby') {
     const cell = cellFromEvent(svg, ev); if (!cell) return;
     if (UI.mode === 'probe' && !UI.sel && myState().canAsk) ask({ kind: 'probe', x: cell[0], y: cell[1] });
-    else editorClick(cell[0], cell[1]);
+    else sketch.tap(cell[0], cell[1]);
   }
 });
 document.addEventListener('input', ev => {
@@ -531,13 +527,19 @@ document.addEventListener('mousemove', ev => {
   const svg = ev.target.closest && ev.target.closest('svg.board[data-board="secret"]'); let h = null;
   if (svg) { const c = cellFromEvent(svg, ev); if (c) h = { x: c[0], y: c[1] }; }
   const same = (a, b) => a === b || (a && b && a.x === b.x && a.y === b.y);
-  if (!same(h, UI.hover)) { UI.hover = h; if (UI.sel || (UI.mode === 'probe' && myState().canAsk)) render(); }
+  if (!same(h, UI.hover)) {
+    UI.hover = h;
+    if (UI.sel || (UI.mode === 'probe' && myState().canAsk)) render();
+    else { const g = document.querySelector('svg.board[data-board="secret"] g.skhover'); if (g) g.innerHTML = sketch.hoverSvg(h); }
+  }
 });
 document.addEventListener('keydown', ev => {
   const l = ev.target.closest && ev.target.closest('[data-label]');
   if (l && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); l.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
   if (ev.target.tagName === 'INPUT') return;
-  if (ev.key === 'Escape') { if (UI.rules) { UI.rules = false; render(); return; } if (UI.sel) { UI.sel = null; render(); } return; }
+  if (ev.key === 'Escape' && UI.rules) { UI.rules = false; render(); return; }
+  if (V && V.isPlayer && V.phase !== 'lobby' && !UI.rules && sketch.key(ev, UI.hover)) { ev.preventDefault(); return; }
+  if (ev.key === 'Escape') { if (UI.sel) { UI.sel = null; render(); } return; }
   if (!UI.sel) return;
   if (ev.key === 'r' || ev.key === 'R') { UI.sel.rot = (UI.sel.rot + 1) % 4; render(); }
   if (ev.key === 'f' || ev.key === 'F') { UI.sel.flip = UI.sel.flip ? 0 : 1; render(); }

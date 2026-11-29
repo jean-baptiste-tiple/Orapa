@@ -21,12 +21,17 @@ Site statique, sans étape de build : `index.html` + `src/`.
 | `src/ainet.js` + `src/ai-worker.js` | Adversaire IA branché comme une connexion : cache sa carte, répond, joue ses tours dans un Web Worker |
 | `api/game.js` | Fonction Vercel : relais des messages, journal officiel, contrôle des tours |
 | `src/main.js` | Point d'entrée : `?r=CODE` ouvre une salle à plusieurs, sinon le duel |
+| `src/sketch.js` | Brouillon au crayon : bulle de marquage d'une case (couleur + forme), pinceau épinglé, pièces en hypothèse |
 | `src/draw.js` | Dessin partagé (grilles, rayons, repères, icônes, aide-mémoire des couleurs) |
 | `src/room.js` | Salles à plusieurs : Course et Table ouverte, scores, classement, vue filtrée par joueur (pur, testé) |
 | `src/roomnet.js` | Accès aux salles : `/api/room` en ligne, sinon mode test local entre onglets |
 | `src/room-app.js` | Interface des salles : attente, partie, classement en direct, résultats |
 | `api/room.js` | Fonction Vercel : garde la carte secrète, répond aux questions, applique les règles |
 | `maquette/eclats.html` | Maquette de design (adversaire simulé) |
+
+## Brouillon au crayon
+
+Sur la grille à deviner (duel, IA, salles) : toucher une case ouvre une bulle pour noter la couleur supposée et la forme (● occupée, ■ pleine, triangles) ou la barrer ✕ ; épinglée, la bulle devient un pinceau. Le bouton ✎ Crayon pose des pièces en hypothèse (pointillés, doublons permis), jamais envoyées : seules les pièces normales comptent quand on propose. Un encart « Nouveau » présente la fonction une fois.
 
 ## Contre l'IA
 

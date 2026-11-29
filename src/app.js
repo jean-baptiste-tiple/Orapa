@@ -7,6 +7,7 @@ import {
 } from './engine.js';
 import { connect, detectOnline } from './net.js';
 import { connectAI, aiName } from './ainet.js';
+import { createSketch } from './sketch.js';
 import { esc, C, M, piecesSvg, boardSvg, miniSvg, tok, sw, ic, ICON, dots, legendHtml, labelData } from './draw.js';
 import { LEVELS } from './ai.js';
 
@@ -32,6 +33,8 @@ const saveRec = () => { if (rec) store('eclats-game-' + rec.code, rec); };
 // État d'écran (non persistant)
 const UI = { sel: null, hover: null, mode: 'ray', hl: null, confirm: false, msg: null, testShot: null, rules: false,
   peers: [], conn: null, revealed: false, copied: false, joinPending: false };
+// Brouillon au crayon (bulle de marquage, pièces en hypothèse) sur la grille de l'adversaire.
+const sketch = createSketch({ ui: UI, draft: () => rec, save: () => saveRec(), render: () => render(), ext: () => rec?.ext, board: 'opp', prefs, savePrefs });
 
 // ---------- Utilitaires ----------
 const $ = s => document.querySelector(s);
@@ -149,7 +152,7 @@ async function reconcile() {
 // ---------- Création / arrivée ----------
 function newRec(c, role, extra = {}) {
   return { code: c, role, me: prefs.name || '', opp: '', ext: { T: false, K: false }, mine: [], salt: '', commit: '',
-    ready: false, oppReady: null, oppId: null, log: [], hyp: [], marks: [], oppReveal: null, ...extra };
+    ready: false, oppReady: null, oppId: null, log: [], hyp: [], marks: [], pm: {}, pencil: [], oppReveal: null, ...extra };
 }
 async function boot() {
   if (code && !rec) { rec = newRec(code, 'guest'); rec.me = ''; saveRec(); }
@@ -338,10 +341,11 @@ function draftBarHtml() {
       <button class="ibtn" data-act="rot" title="Tourner (R)" aria-label="Tourner" ${UI.sel ? '' : 'disabled'}>${ic('rotate')}</button>
       <button class="ibtn" data-act="flip" title="Retourner (F)" aria-label="Retourner" ${UI.sel ? '' : 'disabled'}>${ic('flip')}</button>
       <button class="ibtn" data-act="remove" title="Retirer la pièce en main (Suppr)" aria-label="Retirer" ${UI.sel ? '' : 'disabled'}>${ic('x')}</button>
-      <button class="ghost" data-act="cleardraft" title="Enlever toutes les pièces et les ✕ du brouillon">${ic('trash')}Effacer</button>
+      ${sketch.pencilBtn()}
+      <button class="ghost" data-act="cleardraft" title="Tout effacer du brouillon : pièces, crayon, marques">${ic('trash')}Effacer</button>
     </div>
   </div>
-  <p class="hint">${UI.sel ? 'Pièce en main : clique dans la grille pour la poser, ou ✕ pour la remettre de côté.' : `Pose tes hypothèses sur la grille ; clique une case vide pour la barrer ✕. ${opp()} ne voit rien.`}</p>`;
+  <p class="hint">${UI.sel ? (sketch.S.pencil ? 'Pièce au crayon : clique dans la grille pour poser cette hypothèse.' : 'Pièce en main : clique dans la grille pour la poser, ou ✕ pour la remettre de côté.') : sketch.S.pencil ? 'Crayon actif : les pièces posées sont des hypothèses (pointillés), jamais envoyées.' : `Touche une case pour noter sa couleur et sa forme possibles, ou la barrer ✕. ${opp()} ne voit rien.`}</p>`;
 }
 function turnBarHtml(st, myTurn, n) {
   const role = rec.role;
@@ -394,7 +398,7 @@ function renderGame() {
   const reveal = rec.oppReveal ? rec.oppReveal.map : null;
   const guessedMe = rec.log.some(e => e.t === 'verdict' && e.by === role && e.correct);
   $('#app').innerHTML = `<div class="turnbar">${turnBarHtml(st, myTurn, n)}
-    ${UI.confirm && myTurn ? `<div class="confirm"><p><b>Tu proposes ton brouillon comme solution.</b> S'il y a la moindre erreur, tu perds la partie.</p><div class="row"><button class="btn danger" data-act="submit">Oui, je propose</button><button class="btn" data-act="cancel">Pas encore</button></div></div>` : ''}
+    ${UI.confirm && myTurn ? `<div class="confirm"><p><b>Tu proposes ton brouillon comme solution.</b> S'il y a la moindre erreur, tu perds la partie.${rec.pencil?.length ? ` Tes ${rec.pencil.length} pièce${rec.pencil.length > 1 ? 's' : ''} au crayon ne compte${rec.pencil.length > 1 ? 'nt' : ''} pas.` : ''}</p><div class="row"><button class="btn danger" data-act="submit">Oui, je propose</button><button class="btn" data-act="cancel">Pas encore</button></div></div>` : ''}
     ${UI.msg ? `<div class="notice">${UI.msg}</div>` : ''}</div>
   <div class="game">
     <section class="panel a-hist">
@@ -404,9 +408,9 @@ function renderGame() {
     <section class="panel a-opp ${myTurn ? 'ring' : ''}">
       <div class="phead"><h2>Grille de ${opp()}</h2>${reveal ? '<span class="muted" style="font-size:13px">Sa vraie carte est en pointillés</span>' : '<span class="muted" style="font-size:13px">Flèche vers la grille : entrée du rayon · vers l\'extérieur : sortie</span>'}</div>
       ${boardSvg({ id: 'opp', aria: `Grille de ${rec.opp}`, marks: rec.marks, labels: myL.L, hlLabels, clickLabels: myTurn && !st.pending && UI.mode === 'ray' && !UI.sel,
-        ghost: ghostFor(rec.hyp, 'opp'), cellHl: probeHover, probes: mine.filter(q => q.kind === 'probe' && q.a).map(q => ({ x: q.x, y: q.y, color: q.a.color })),
-        under: reveal ? piecesSvg(reveal, { ghostly: true }) : '', over: piecesSvg(rec.hyp, { opacity: .92 }) })}
-      ${draftBarHtml()}
+        ghost: sketch.ghost(UI.hover && UI.hover.b === 'opp' ? UI.hover : null), cellHl: probeHover || sketch.cell(), probes: mine.filter(q => q.kind === 'probe' && q.a).map(q => ({ x: q.x, y: q.y, color: q.a.color })),
+        under: reveal ? piecesSvg(reveal, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && myTurn && !st.pending ? null : UI.hover && UI.hover.b === 'opp' ? UI.hover : null)}</g>` }).replace(/^/, '<div class="bwrap">') + sketch.bubbleHtml() + '</div>'}
+      ${sketch.tipHtml()}${draftBarHtml()}
     </section>
     <div class="stack a-mine">
       <section class="panel">
@@ -435,6 +439,11 @@ function renderRules() {
   <li><b>Proposer ta solution</b> : exacte, tu gagnes ; une seule erreur, tu perds.</li></ul>
   <p>Redemander un rayon déjà envoyé ne coûte rien : la réponse est dans l'historique.</p>
   <p>Si celui qui a commencé trouve, l'autre a encore un tour pour proposer sa solution. S'il trouve aussi, c'est l'égalité.</p>
+  <h3>Ton brouillon</h3>
+  <ul><li><b>Pièces sûres</b> : choisis une pièce sous la grille et pose-la. Ce sont elles que tu proposes comme solution.</li>
+  <li><b>✎ Crayon</b> : les pièces posées deviennent des hypothèses en pointillés, autant que tu veux (même plusieurs fois la même). Elles ne sont jamais envoyées.</li>
+  <li><b>Marquer une case</b> : touche une case vide. Une bulle s'ouvre : choisis la couleur supposée (ou ?) puis la forme (● occupée, ■ pleine, ou un triangle). ✕ = case vide. Épingle la bulle pour marquer plusieurs cases d'affilée.</li>
+  <li>Au clavier : survole une case et tape X pour la barrer ; bulle ouverte, 1 à 6 choisissent la forme.</li></ul>
   <h3>Couleur du rayon</h3>
   <p>Le rayon prend la couleur de chaque pièce qu'il touche, une fois par couleur. Le blanc éclaircit. La pièce transparente renvoie sans colorer. La pièce noire absorbe : rien ne ressort.</p>
   <div class="legend" style="color:var(--fg)">${Object.entries(MIX_TABLE).map(([k, [a, b]]) => {
@@ -467,6 +476,7 @@ function cellFromEvent(svg, ev) {
 }
 document.addEventListener('click', async ev => {
   const t = ev.target, act = t.closest('[data-act]');
+  if (rec && phase() === 'game' && sketch.click(t)) return;
   if (act) {
     const a = act.dataset.act;
     if (a === 'theme') { prefs.ui = prefs.ui === 'dark' ? 'light' : 'dark'; savePrefs(); }
@@ -503,7 +513,7 @@ document.addEventListener('click', async ev => {
     if (a === 'cancel') UI.confirm = false;
     if (a === 'submit') { UI.confirm = false; append({ t: 'guess', by: rec.role, map: rec.hyp.map(p => ({ ...p })) }); }
     if (a === 'pass') append({ t: 'guess', by: rec.role, map: [] });
-    if (a === 'cleardraft') { rec.hyp = []; rec.marks = []; UI.sel = null; saveRec(); }
+    if (a === 'cleardraft') sketch.clear();
     if (a === 'rematch') {
       const c = rndCode();
       store('eclats-game-' + c, newRec(c, rec.role, { opp: rec.opp, ext: rec.ext, me: rec.me, joined: true, ...(rec.ai ? { ai: { level: rec.ai.level } } : {}) }));
@@ -527,8 +537,9 @@ document.addEventListener('click', async ev => {
   }
   const pick = t.closest('[data-pick]');
   if (pick) {
-    const id = pick.dataset.pick, list = phase() === 'game' ? rec.hyp : rec.mine;
-    if (UI.sel && UI.sel.id === id) UI.sel = null;
+    const id = pick.dataset.pick, list = rec.mine;
+    if (phase() === 'game') sketch.pick(id);
+    else if (UI.sel && UI.sel.id === id) UI.sel = null;
     else { const i = list.findIndex(p => p.id === id); let rot = 0, flip = 0; if (i >= 0) { rot = list[i].rot; flip = list[i].flip; list.splice(i, 1); saveRec(); } UI.sel = { id, rot, flip }; }
     render(); return;
   }
@@ -549,7 +560,7 @@ document.addEventListener('click', async ev => {
     else if (b === 'opp') {
       const st = derive(rec.log);
       if (UI.mode === 'probe' && !UI.sel && st.turn === rec.role && !st.waiting && !st.over && !st.pending) myAsk({ kind: 'probe', x, y });
-      else editorClick(rec.hyp, x, y, true);
+      else sketch.tap(x, y);
     }
   }
 });
@@ -586,13 +597,19 @@ document.addEventListener('mousemove', ev => {
   const svg = ev.target.closest && ev.target.closest('svg.board'); let h = null;
   if (svg && (svg.dataset.board === 'setup' || svg.dataset.board === 'opp')) { const c = cellFromEvent(svg, ev); if (c) h = { b: svg.dataset.board, x: c[0], y: c[1] }; }
   const same = (a, b) => a === b || (a && b && a.b === b.b && a.x === b.x && a.y === b.y);
-  if (!same(h, UI.hover)) { UI.hover = h; if (UI.sel || (UI.mode === 'probe' && phase() === 'game')) render(); }
+  if (!same(h, UI.hover)) {
+    UI.hover = h;
+    if (UI.sel || (UI.mode === 'probe' && phase() === 'game')) render();
+    else if (phase() === 'game') { const g = document.querySelector('svg.board[data-board="opp"] g.skhover'); if (g) g.innerHTML = sketch.hoverSvg(h && h.b === 'opp' ? h : null); }
+  }
 });
 document.addEventListener('keydown', ev => {
   const l = ev.target.closest && ev.target.closest('[data-label]');
   if (l && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); l.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
   if (ev.target.tagName === 'INPUT') return;
-  if (ev.key === 'Escape') { if (UI.rules) { UI.rules = false; render(); return; } if (UI.sel) { UI.sel = null; render(); } return; }
+  if (ev.key === 'Escape' && UI.rules) { UI.rules = false; render(); return; }
+  if (rec && phase() === 'game' && !UI.rules && sketch.key(ev, UI.hover && UI.hover.b === 'opp' ? UI.hover : null)) { ev.preventDefault(); return; }
+  if (ev.key === 'Escape') { if (UI.sel) { UI.sel = null; render(); } return; }
   if (!UI.sel) return;
   if (ev.key === 'r' || ev.key === 'R') { UI.sel.rot = (UI.sel.rot + 1) % 4; render(); }
   if (ev.key === 'f' || ev.key === 'F') { UI.sel.flip = UI.sel.flip ? 0 : 1; render(); }
