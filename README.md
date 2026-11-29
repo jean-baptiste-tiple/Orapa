@@ -1,6 +1,6 @@
 # Éclats
 
-Duel de déduction à deux, en direct, dans le navigateur. Chacun cache ses pièces dans une grille de 10 × 8 ; on envoie des rayons dans la grille de l'autre et on lit où ils ressortent et de quelle couleur.
+Jeu de déduction dans le navigateur : en duel avec un ami, contre l'IA, ou à plusieurs (jusqu'à 8) sur une carte tirée au sort. Chacun cache ses pièces dans une grille de 10 × 8 ; on envoie des rayons dans la grille de l'autre et on lit où ils ressortent et de quelle couleur.
 
 Site statique, sans étape de build : `index.html` + `src/`.
 
@@ -20,6 +20,12 @@ Site statique, sans étape de build : `index.html` + `src/`.
 | `src/ai.js` | IA : cartes compatibles avec les réponses (recuit simulé), choix de la question la plus utile, proposition (pur, testé) |
 | `src/ainet.js` + `src/ai-worker.js` | Adversaire IA branché comme une connexion : cache sa carte, répond, joue ses tours dans un Web Worker |
 | `api/game.js` | Fonction Vercel : relais des messages, journal officiel, contrôle des tours |
+| `src/main.js` | Point d'entrée : `?r=CODE` ouvre une salle à plusieurs, sinon le duel |
+| `src/draw.js` | Dessin partagé (grilles, rayons, repères, icônes, aide-mémoire des couleurs) |
+| `src/room.js` | Salles à plusieurs : Course et Table ouverte, scores, classement, vue filtrée par joueur (pur, testé) |
+| `src/roomnet.js` | Accès aux salles : `/api/room` en ligne, sinon mode test local entre onglets |
+| `src/room-app.js` | Interface des salles : attente, partie, classement en direct, résultats |
+| `api/room.js` | Fonction Vercel : garde la carte secrète, répond aux questions, applique les règles |
 | `maquette/eclats.html` | Maquette de design (adversaire simulé) |
 
 ## Contre l'IA
@@ -33,6 +39,17 @@ Sur l'accueil, « Contre qui ? » → « L'IA », puis un niveau. Tout se passe 
 | Expert | Diamant | ≈ 9 |
 
 Les réglages sont dans `LEVELS` (`src/ai.js`).
+
+## À plusieurs
+
+Accueil → « À plusieurs » → « Créer une salle », puis partager le lien. L'hôte choisit le mode dans la salle :
+
+- **Course** : tout le monde cherche en même temps et ne voit que ses réponses. Score = temps + 15 s par question + pénalité par proposition fausse (1, 2 ou 3 min, 2 par défaut). Le plus petit score gagne ; le classement est en direct.
+- **Table ouverte** : chacun son tour, toutes les questions sont publiques, proposition fausse = éliminé. Quand quelqu'un trouve, le tour de table se termine (plusieurs gagnants possibles). Pas de chrono ; un joueur inactif depuis 2 min peut voir son tour passé.
+
+La carte est tirée et gardée par le serveur (`api/room.js`) : aucun joueur ne peut la lire. Son empreinte est affichée au départ et vérifiée à la fin. Consommation Redis : 3 commandes par interrogation (environ toutes les 1 à 1,5 s par joueur).
+
+En local sans la fonction serveur, la salle tourne dans le navigateur et se partage entre onglets (la carte y est lisible : mode test uniquement).
 
 ## Tester en local
 
