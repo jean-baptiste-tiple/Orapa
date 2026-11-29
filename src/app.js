@@ -33,7 +33,7 @@ const saveRec = () => { if (rec) store('eclats-game-' + rec.code, rec); };
 // État d'écran (non persistant)
 const UI = { sel: null, hover: null, mode: 'ray', hl: null, confirm: false, msg: null, testShot: null, rules: false,
   peers: [], conn: null, revealed: false, copied: false, joinPending: false };
-// Brouillon au crayon (bulle de marquage, pièces en hypothèse) sur la grille de l'adversaire.
+// Notes et hypothèses (bulle de notes, pièces en hypothèse, trajets, gomme) sur la grille de l'adversaire.
 const sketch = createSketch({ ui: UI, draft: () => rec, save: () => saveRec(), render: () => render(), ext: () => rec?.ext, board: 'opp', prefs, savePrefs, allowDraw: () => phase() === 'game' && !(UI.mode === 'probe' && (st => st.turn === rec.role && !st.waiting && !st.over && !st.pending)(derive(rec.log))) });
 
 // ---------- Utilitaires ----------
@@ -270,8 +270,8 @@ function trayHtml(list, disabled) {
     const used = list.some(p => p.id === d.id), sel = UI.sel && UI.sel.id === d.id;
     return `<button data-pick="${d.id}" aria-pressed="${!!sel}" class="${used && !sel ? 'used' : ''}" title="${d.name} ${COLOR_NAME[d.color]}" ${disabled ? 'disabled' : ''}>${miniSvg(d.id, sel ? UI.sel.rot : 0, sel ? UI.sel.flip : 0)}<span>${d.name}</span></button>`;
   }).join('')}</div>
-  <div class="row" style="margin-top:10px"><button class="btn" data-act="rot" ${UI.sel ? '' : 'disabled'}>${ic('rotate')}Tourner <kbd>R</kbd></button><button class="btn" data-act="flip" ${UI.sel ? '' : 'disabled'}>${ic('flip')}Retourner <kbd>F</kbd></button><button class="btn" data-act="remove" ${UI.sel ? '' : 'disabled'}>${ic('x')}Retirer <kbd>Suppr</kbd></button></div>
-  ${UI.sel ? `<p class="hint">Pièce en main : clique dans la grille pour la poser, ou « Retirer » pour la remettre de côté.</p>` : ''}`;
+  <div class="row" style="margin-top:10px"><button class="btn" data-act="rot" ${UI.sel ? '' : 'disabled'}>${ic('rotate')}Pivoter <kbd>R</kbd></button><button class="btn" data-act="flip" ${UI.sel ? '' : 'disabled'}>${ic('flip')}Miroir <kbd>F</kbd></button><button class="btn" data-act="remove" ${UI.sel ? '' : 'disabled'}>${ic('x')}Remettre de côté <kbd>Suppr</kbd></button></div>
+  ${UI.sel ? `<p class="hint">Pièce en main : clique dans la grille pour la poser, ou « Remettre de côté ».</p>` : ''}`;
 }
 function ghostFor(list, b) {
   if (!UI.sel || !UI.hover || UI.hover.b !== b) return null;
@@ -332,20 +332,20 @@ function questions() {
 function draftBarHtml() {
   const n = activeDefs(rec.ext).length;
   return `<div class="draftbar">
-    <span class="dlabel">Brouillon <span class="muted">${rec.hyp.length}/${n}</span></span>
+    <span class="dlabel">Ma solution <span class="muted">${rec.hyp.length}/${n}</span></span>
     <div class="dpieces">${activeDefs(rec.ext).map(d => {
       const used = rec.hyp.some(p => p.id === d.id), sel = UI.sel && UI.sel.id === d.id;
       return `<button data-pick="${d.id}" aria-pressed="${!!sel}" class="${used && !sel ? 'used' : ''}" title="${d.name} ${COLOR_NAME[d.color]}" aria-label="${d.name} ${COLOR_NAME[d.color]}">${miniSvg(d.id, sel ? UI.sel.rot : 0, sel ? UI.sel.flip : 0, 40, 26)}</button>`;
     }).join('')}</div>
     <div class="dtools">
-      <button class="ibtn" data-act="rot" title="Tourner (R)" aria-label="Tourner" ${UI.sel ? '' : 'disabled'}>${ic('rotate')}</button>
-      <button class="ibtn" data-act="flip" title="Retourner (F)" aria-label="Retourner" ${UI.sel ? '' : 'disabled'}>${ic('flip')}</button>
-      <button class="ibtn" data-act="remove" title="Retirer la pièce en main (Suppr)" aria-label="Retirer" ${UI.sel ? '' : 'disabled'}>${ic('x')}</button>
+      ${UI.sel ? `<button class="ibtn" data-act="rot" title="Pivoter (R)" aria-label="Pivoter" ${UI.sel ? '' : 'disabled'}>${ic('rotate')}</button>
+      <button class="ibtn" data-act="flip" title="Miroir (F)" aria-label="Miroir" ${UI.sel ? '' : 'disabled'}>${ic('flip')}</button>
+      <button class="ibtn" data-act="remove" title="Remettre de côté la pièce en main (Suppr)" aria-label="Remettre de côté" ${UI.sel ? '' : 'disabled'}>${ic('x')}</button>` : ''}
       ${sketch.pencilBtn()}${sketch.eraserBtn()}
       ${sketch.clearBtn()}
     </div>
   </div>
-  <p class="hint">${UI.sel ? (sketch.S.pencil ? 'Pièce au crayon : clique dans la grille pour poser cette hypothèse.' : 'Pièce en main : clique dans la grille pour la poser, ou ✕ pour la remettre de côté.') : sketch.S.pencil ? 'Crayon actif : les pièces posées sont des hypothèses (pointillés), jamais envoyées.' : `Touche une case pour noter sa couleur et sa forme possibles, ou la barrer ✕. ${opp()} ne voit rien.`}</p>`;
+  <p class="hint">${UI.sel ? (sketch.S.pencil ? 'Hypothèse en main : clique dans la grille pour la poser (en pointillés).' : 'Pièce en main : clique dans la grille pour l\'ajouter à ta solution, ou ✕ pour la remettre de côté.') : sketch.S.pencil ? 'Hypothèse active : les pièces posées sont en pointillés et ne font pas partie de ta solution.' : `Touche une case pour la noter : couleur, forme, trajet, ou case vide. ${opp()} ne voit pas tes notes.`}</p>`;
 }
 function turnBarHtml(st, myTurn, n) {
   const role = rec.role;
@@ -364,7 +364,7 @@ function turnBarHtml(st, myTurn, n) {
   const acts = `<div class="tacts" role="group" aria-label="Actions du tour">
     <button class="tbtn" data-mode="ray" aria-pressed="${canAsk && UI.mode === 'ray'}" ${canAsk ? '' : 'disabled'}>${ICON.ray}<span>Envoyer un rayon</span></button>
     <button class="tbtn" data-mode="probe" aria-pressed="${canAsk && UI.mode === 'probe'}" ${canAsk ? '' : 'disabled'}>${ICON.probe}<span>Sonder une case</span></button>
-    <button class="tbtn" data-act="guess" ${myTurn && complete ? '' : 'disabled'} title="${complete ? 'Proposer ton brouillon comme solution' : `Pose les ${n} pièces dans ton brouillon pour pouvoir proposer`}">${ICON.solve}<span>Proposer ma solution</span>${complete ? '' : `<em>${rec.hyp.length}/${n}</em>`}</button>
+    <button class="tbtn" data-act="guess" ${myTurn && complete ? '' : 'disabled'} title="${complete ? 'Proposer ta solution' : `Pose les ${n} pièces de ta solution pour pouvoir proposer`}">${ICON.solve}<span>Proposer ma solution</span>${complete ? '' : `<em>${rec.hyp.length}/${n}</em>`}</button>
   </div>`;
   let cls = 'turn', ico = dots, t1, t2;
   if (myTurn) {
@@ -374,13 +374,13 @@ function turnBarHtml(st, myTurn, n) {
       : UI.mode === 'probe' ? 'Clique la case à sonder dans sa grille.' : 'Clique un repère autour de sa grille (1 à 18, A à R) pour envoyer le rayon.';
   } else if (rec.ai) {
     t1 = st.waiting && st.waiting.by === role ? `Réponse de ${opp()}…` : st.pending ? `Tu as trouvé ! Dernière chance pour ${opp()}…` : `${opp()} réfléchit…`;
-    t2 = 'En attendant, tu peux avancer ton brouillon.';
+    t2 = 'En attendant, tu peux avancer tes notes.';
   } else if (st.waiting && st.waiting.by === role) {
     t1 = `Réponse de ${opp()} en cours…`;
     t2 = oppOnline() ? 'Sa page calcule la réponse.' : `${opp()} n'est plus connecté. La réponse arrivera dès son retour.`;
   } else {
     t1 = st.pending ? `Tu as trouvé ! Dernière chance pour ${opp()}…` : `${opp()} joue…`;
-    t2 = oppOnline() ? 'En attendant, tu peux avancer ton brouillon.' : `${opp()} n'est plus connecté. La partie reprendra à son retour.`;
+    t2 = oppOnline() ? 'En attendant, tu peux avancer tes notes.' : `${opp()} n'est plus connecté. La partie reprendra à son retour.`;
   }
   return `<div class="${cls}"><div class="ico">${ico}</div><div class="tmain"><div class="t1">${t1}</div><div class="t2">${t2}</div></div>${acts}</div>`;
 }
@@ -398,7 +398,7 @@ function renderGame() {
   const reveal = rec.oppReveal ? rec.oppReveal.map : null;
   const guessedMe = rec.log.some(e => e.t === 'verdict' && e.by === role && e.correct);
   $('#app').innerHTML = `<div class="turnbar">${turnBarHtml(st, myTurn, n)}
-    ${UI.confirm && myTurn ? `<div class="confirm"><p><b>Tu proposes ton brouillon comme solution.</b> S'il y a la moindre erreur, tu perds la partie.${rec.pencil?.length ? ` Tes ${rec.pencil.length} pièce${rec.pencil.length > 1 ? 's' : ''} au crayon ne compte${rec.pencil.length > 1 ? 'nt' : ''} pas.` : ''}</p><div class="row"><button class="btn danger" data-act="submit">Oui, je propose</button><button class="btn" data-act="cancel">Pas encore</button></div></div>` : ''}
+    ${UI.confirm && myTurn ? `<div class="confirm"><p><b>Tu proposes ta solution.</b> S'il y a la moindre erreur, tu perds la partie.${rec.pencil?.length ? ` Tes ${rec.pencil.length} pièce${rec.pencil.length > 1 ? 's' : ''} en hypothèse ne compte${rec.pencil.length > 1 ? 'nt' : ''} pas.` : ''}</p><div class="row"><button class="btn danger" data-act="submit">Oui, je propose</button><button class="btn" data-act="cancel">Pas encore</button></div></div>` : ''}
     ${UI.msg ? `<div class="notice">${UI.msg}</div>` : ''}</div>
   <div class="game">
     <section class="panel a-hist">
@@ -439,13 +439,15 @@ function renderRules() {
   <li><b>Proposer ta solution</b> : exacte, tu gagnes ; une seule erreur, tu perds.</li></ul>
   <p>Redemander un rayon déjà envoyé ne coûte rien : la réponse est dans l'historique.</p>
   <p>Si celui qui a commencé trouve, l'autre a encore un tour pour proposer sa solution. S'il trouve aussi, c'est l'égalité.</p>
-  <h3>Ton brouillon</h3>
-  <ul><li><b>Pièces sûres</b> : choisis une pièce sous la grille et pose-la. Ce sont elles que tu proposes comme solution.</li>
-  <li><b>✎ Crayon</b> : les pièces posées deviennent des hypothèses en pointillés, autant que tu veux (même plusieurs fois la même). Elles ne sont jamais envoyées.</li>
-  <li><b>Marquer une case</b> : touche une case vide. Une bulle s'ouvre : choisis la couleur supposée (ou ?) puis la forme (● occupée, ■ pleine, ou un triangle). ✕ = case vide. Épingle la bulle pour marquer plusieurs cases d'affilée.</li>
-  <li><b>Trajet d'un rayon</b> : dans la bulle, onglet « Rayon », note le passage du rayon dans la case (droit ou qui tourne). Pour plusieurs cases : « Tracer », puis glisse ou touche les cases une à une. À la souris, glisser d'une case à l'autre trace directement.</li>
-  <li><b>Gomme</b> : touche ou glisse sur les cases pour effacer d'un coup marques, tracés et pièces entières. « Annuler » (ou Ctrl+Z) rattrape le dernier coup de gomme.</li>
-  <li>Au clavier : survole une case et tape X pour la barrer ; bulle ouverte, 1 à 6 choisissent la forme.</li></ul>
+  <h3>Tes notes et ta solution</h3>
+  <ul><li><b>Ma solution</b> : choisis une pièce sous la grille et pose-la. Les pièces pleines forment ta solution, celle que tu proposes (compteur « Ma solution 3/5 »).</li>
+  <li><b>Hypothèse</b> : bouton activé, les pièces posées sont des hypothèses en pointillés, autant que tu veux (même plusieurs fois la même). Elles ne sont jamais proposées.</li>
+  <li><b>Noter une case</b> : touche une case. Une bulle s'ouvre : choisis la couleur supposée (ou ?) puis la forme (● occupée, ■ pleine, ou un triangle), ou « Case vide ».</li>
+  <li><b>Trajet</b> : dans la bulle, onglet « Trajet », note le passage d'un rayon dans la case (droit ou qui tourne). « Tracer un rayon » le dessine sur plusieurs cases, en glissant ou en touchant les cases une à une. À la souris, glisser d'une case à l'autre trace directement.</li>
+  <li><b>Noter plusieurs cases</b> : la même note sur plusieurs cases d'affilée, une par toucher.</li>
+  <li><b>Gomme</b> : touche ou glisse sur les cases pour effacer d'un coup notes, trajets et pièces entières. « Annuler » (ou Ctrl+Z) rattrape le dernier coup de gomme.</li>
+  <li><b>Tout effacer</b> vide ta solution, tes hypothèses et tes notes, après confirmation.</li>
+  <li>Au clavier : survole une case et tape X pour la marquer vide ; bulle ouverte, 1 à 6 choisissent la forme.</li></ul>
   <h3>Couleur du rayon</h3>
   <p>Le rayon prend la couleur de chaque pièce qu'il touche, une fois par couleur. Le blanc éclaircit. La pièce transparente renvoie sans colorer. La pièce noire absorbe : rien ne ressort.</p>
   <div class="legend" style="color:var(--fg)">${Object.entries(MIX_TABLE).map(([k, [a, b]]) => {

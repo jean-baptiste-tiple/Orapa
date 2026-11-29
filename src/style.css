@@ -378,3 +378,4 @@ svg.board[data-board="opp"],svg.board[data-board="secret"]{cursor:pointer}
 .bact:disabled{opacity:.4;cursor:not-allowed}
 .dtools{flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:420px){.ghost.eraser span{display:none}}
+.dlabel{white-space:nowrap}

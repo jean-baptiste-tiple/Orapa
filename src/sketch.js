@@ -339,7 +339,7 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
       const end = `<button class="btn primary dend" data-sk="close">Terminer<kbd>Esc</kbd></button>`;
       if (S.erasing) {
         return `<div class="dock erasing" role="dialog" aria-label="Gomme">
-          <div class="dkhead"><div class="dktitle"><b>${ERASER}Gomme</b><span>Touche ou glisse sur les cases à effacer : marques, tracés et pièces entières.</span></div>
+          <div class="dkhead"><div class="dktitle"><b>${ERASER}Gomme</b><span>Touche ou glisse sur les cases à effacer : notes, trajets et pièces entières.</span></div>
             <button class="bact" data-sk="undo" ${S.undo.length ? '' : 'disabled'} title="Annuler le dernier coup de gomme (Ctrl+Z)"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7"/></svg>Annuler</button>${end}</div>
         </div>`;
       }
@@ -350,9 +350,9 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
         </div>`;
       }
       if (S.pinned) {
-        return `<div class="dock" role="dialog" aria-label="Marquer plusieurs cases">
-          <div class="dkhead"><div class="dktitle"><b>${MULTI}Marquer plusieurs cases</b><span>Chaque case touchée reçoit cette marque. Touche-la à nouveau pour l'effacer.</span></div>
-            <button class="bact" data-sk="x" aria-pressed="${S.shape === 'x'}" title="Barrer les cases touchées (vides)">${XI}Vide</button>${end}</div>
+        return `<div class="dock" role="dialog" aria-label="Noter plusieurs cases">
+          <div class="dkhead"><div class="dktitle"><b>${MULTI}Noter plusieurs cases</b><span>Chaque case touchée reçoit cette note. Touche-la à nouveau pour l'effacer.</span></div>
+            <button class="bact" data-sk="x" aria-pressed="${S.shape === 'x'}" title="Marquer vides les cases touchées">${XI}Case vide</button>${end}</div>
           <div class="dkrow"><span class="blab">Couleur</span>${colorsHtml(S.shape === 'x' ? null : S.color)}<span class="bsep"></span>
             <span class="blab">Forme</span>${SHAPES.map((s, i) => `<button class="bb" data-sk="shape" data-v="${s}" aria-pressed="${S.shape === s}" title="${SHAPE_NAME[s]} (${i + 1})" aria-label="${SHAPE_NAME[s]}">${shapeIcon(s, S.color)}</button>`).join('')}</div>
         </div>`;
@@ -365,7 +365,7 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
       let preview = cur === 'x' ? `<span class="bprev">${XI}vide</span>`
         : cur ? `<span class="bprev">${shapeIcon(cur.s, cur.c)}${COLOR_SHORT[cur.c]} · ${SHAPE_SHORT[cur.s]}</span>` : '';
       if (t) preview += `<span class="bprev">${t.k.map(k => rayIcon(k, t.c)).join('')}rayon</span>`;
-      if (!preview) preview = '<span class="bprev muted">rien de noté</span>';
+      if (!preview) preview = '<span class="bprev muted">aucune note</span>';
       let style = '', caret = '';
       if (at) { // bulle au-dessus de la case (au-dessous en haut de grille), pointe vers la case
         const cxp = (M + at.x * C + C / 2) / Wt * 100, above = at.y >= 3;
@@ -375,7 +375,7 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
       }
       const shapeOn = s => S.pinned ? S.shape === s : m && m.s === s;
       const tab = S.pinned ? 'shape' : S.tab;
-      const tabs = S.pinned ? '<span class="blab">Forme</span>' : `<span class="btabs" role="tablist"><button data-sk="tab" data-v="shape" role="tab" aria-selected="${tab === 'shape'}">Forme</button><button data-sk="tab" data-v="ray" role="tab" aria-selected="${tab === 'ray'}">Rayon</button></span>`;
+      const tabs = S.pinned ? '<span class="blab">Forme</span>' : `<span class="btabs" role="tablist"><button data-sk="tab" data-v="shape" role="tab" aria-selected="${tab === 'shape'}">Forme</button><button data-sk="tab" data-v="ray" role="tab" aria-selected="${tab === 'ray'}">Trajet</button></span>`;
       const second = tab === 'ray'
         ? RAYS.map(k => `<button class="bb" data-sk="ray" data-v="${k}" aria-pressed="${!!(t && t.k.includes(k))}" title="${RAY_NAME[k]}" aria-label="${RAY_NAME[k]}">${rayIcon(k, S.color)}</button>`).join('')
         : SHAPES.map((s, i) => `<button class="bb" data-sk="shape" data-v="${s}" aria-pressed="${!!shapeOn(s)}" title="${SHAPE_NAME[s]} (${i + 1})" aria-label="${SHAPE_NAME[s]}">${shapeIcon(s, S.color)}</button>`).join('');
@@ -384,16 +384,16 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
         <div class="brow"><span class="blab">Couleur</span>${colorsHtml(cur === 'x' || (!cur && !t) ? null : S.color)}</div>
         <div class="brow">${tabs}${second}</div>
         <div class="bacts">
-          <button class="bact" data-sk="x" aria-pressed="${S.pinned ? S.shape === 'x' : crossed}" title="La case est vide (X)">${XI}Vide</button>
-          ${at && (m || crossed || t) ? `<button class="bact" data-sk="erase" title="Effacer ce qui est noté sur la case (Suppr)"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>Effacer</button>` : ''}
-          <button class="bact right" data-sk="pin" title="${tab === 'ray' ? 'Dessiner le trajet d\'un rayon à travers plusieurs cases' : 'Poser la même marque sur plusieurs cases, une par toucher'}">${tab === 'ray' ? RAYI + 'Tracer sur plusieurs cases' : MULTI + 'Marquer plusieurs cases'}</button>
+          <button class="bact" data-sk="x" aria-pressed="${S.pinned ? S.shape === 'x' : crossed}" title="La case est vide (X)">${XI}Case vide</button>
+          ${at && (m || crossed || t) ? `<button class="bact" data-sk="erase" title="Effacer la note de cette case (Suppr)"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>Effacer la note</button>` : ''}
+          <button class="bact right" data-sk="pin" title="${tab === 'ray' ? 'Dessiner le trajet d\'un rayon à travers plusieurs cases' : 'Poser la même note sur plusieurs cases, une par toucher'}">${tab === 'ray' ? RAYI + 'Tracer un rayon' : MULTI + 'Noter plusieurs cases'}</button>
         </div>
       </div>`;
     },
     tracing() { return S.tracing; },
     // Bouton « Crayon » pour la barre du brouillon.
     pencilBtn() {
-      return `<button class="ghost pen" data-sk="pencil" aria-pressed="${S.pencil}" title="${S.pencil ? 'Crayon actif : les pièces posées sont des hypothèses. Clique pour revenir aux pièces sûres.' : 'Crayon : poser des pièces en hypothèse (en pointillés, jamais envoyées)'}"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8H2.5v-3z"/><path d="M9 4l3 3"/></svg><span>Crayon</span></button>`;
+      return `<button class="ghost pen" data-sk="pencil" aria-pressed="${S.pencil}" title="${S.pencil ? 'Hypothèse active : les pièces posées sont en pointillés, hors de ta solution. Clique pour revenir à ta solution.' : 'Hypothèse : poser des pièces en pointillés, qui ne font pas partie de ta solution'}"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8H2.5v-3z"/><path d="M9 4l3 3"/></svg><span>Hypothèse</span></button>`;
     },
     pencilCount() { return d().pencil.length; },
     eraserBtn() {
@@ -402,12 +402,12 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
     erasing() { return S.erasing; },
     // Bouton « Effacer » : demande confirmation avant de tout vider (pièces, crayon, marques).
     clearBtn() {
-      const dr = d(), counts = [[dr.hyp.length, 'pièce'], [dr.pencil.length, 'pièce au crayon', 'pièces au crayon'], [Object.keys(dr.pm).length + dr.marks.length, 'marque'], [Object.keys(dr.tr).length, 'case de rayon', 'cases de rayon']].filter(([n]) => n);
+      const dr = d(), counts = [[dr.hyp.length, 'pièce de ta solution', 'pièces de ta solution'], [dr.pencil.length, 'hypothèse'], [Object.keys(dr.pm).length + dr.marks.length + Object.keys(dr.tr).length, 'note']].filter(([n]) => n);
       const parts = counts.map(([n, one, many]) => `${n} ${n > 1 ? (many || one + 's') : one}`), plural = counts.length > 1 || counts[0]?.[0] > 1;
       const empty = !parts.length;
-      return `<span class="clearwrap"><button class="ghost" data-sk="clear-ask" ${empty ? 'disabled' : ''} title="Tout effacer du brouillon" aria-haspopup="dialog" aria-expanded="${S.confirmClear}"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>Effacer</button>
-        ${S.confirmClear && !empty ? `<div class="clearconfirm" role="alertdialog" aria-label="Confirmer l'effacement du brouillon">
-          <b>Tout effacer du brouillon ?</b>
+      return `<span class="clearwrap"><button class="ghost" data-sk="clear-ask" ${empty ? 'disabled' : ''} title="Tout effacer : solution, hypothèses et notes" aria-haspopup="dialog" aria-expanded="${S.confirmClear}"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>Tout effacer</button>
+        ${S.confirmClear && !empty ? `<div class="clearconfirm" role="alertdialog" aria-label="Confirmer : tout effacer">
+          <b>Tout effacer ?</b>
           <p>${parts.join(', ').replace(/, ([^,]*)$/, ' et $1')} ${plural ? 'seront supprimées' : 'sera supprimée'}. Impossible d'annuler.</p>
           <div class="row"><button class="btn" data-sk="clear-no">Annuler</button><button class="btn danger" data-sk="clear-yes">Tout effacer</button></div>
         </div>` : ''}</span>`;
@@ -430,12 +430,12 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
     tipHtml() {
       if (prefs.tipSketch) return '';
       return `<div class="sktip" role="note">
-        <div class="skhead"><span class="new">Nouveau</span><b>Ton brouillon au crayon</b><button class="bclose" data-sk="tipok" aria-label="Fermer">${XI}</button></div>
-        <ul><li><b>Touche une case</b> pour noter la couleur et la forme que tu supposes, ou la barrer ✕.</li>
-        <li><b>Rayon</b> : dans la bulle, note le trajet d'un rayon dans la case ; « Tracer sur plusieurs cases » (ou glisser à la souris) le dessine d'une case à l'autre.</li>
-        <li><b>✎ Crayon</b> : pose des pièces en hypothèse, même plusieurs fois la même.</li>
+        <div class="skhead"><span class="new">Nouveau</span><b>Prends des notes sur la grille</b><button class="bclose" data-sk="tipok" aria-label="Fermer">${XI}</button></div>
+        <ul><li><b>Touche une case</b> pour noter la couleur et la forme que tu supposes, ou la marquer vide.</li>
+        <li><b>Trajet</b> : dans la bulle, note le passage d'un rayon dans la case ; « Tracer un rayon » (ou glisser à la souris) le dessine d'une case à l'autre.</li>
+        <li><b>Hypothèse</b> : pose des pièces en pointillés, même plusieurs fois la même.</li>
         <li><b>Gomme</b> : touche ou glisse sur les cases pour tout effacer d'un coup (« Annuler » rattrape une erreur).</li></ul>
-        <div class="skfoot"><span>Seules les pièces normales comptent quand tu proposes.</span><button class="btn" data-sk="tipok">Compris</button></div>
+        <div class="skfoot"><span>Seules les pièces pleines de ta solution sont proposées.</span><button class="btn" data-sk="tipok">Compris</button></div>
       </div>`;
     },
   };
