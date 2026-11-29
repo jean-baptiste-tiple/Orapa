@@ -187,7 +187,12 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
     // Encart « Nouveau », affiché tant qu'on ne l'a pas fermé.
     tipHtml() {
       if (prefs.tipSketch) return '';
-      return `<div class="sktip"><span class="new">Nouveau</span><div><b>Ton brouillon au crayon.</b> Touche une case de la grille pour noter la couleur et la forme que tu supposes, ou la barrer ✕. Avec <b>✎ Crayon</b>, pose des pièces en hypothèse, même plusieurs fois la même. Seules les pièces normales comptent quand tu proposes.</div><button class="btn" data-sk="tipok">Compris</button></div>`;
+      return `<div class="sktip" role="note">
+        <div class="skhead"><span class="new">Nouveau</span><b>Ton brouillon au crayon</b><button class="bclose" data-sk="tipok" aria-label="Fermer">${XI}</button></div>
+        <ul><li><b>Touche une case</b> pour noter la couleur et la forme que tu supposes, ou la barrer ✕.</li>
+        <li><b>✎ Crayon</b> : pose des pièces en hypothèse, même plusieurs fois la même.</li></ul>
+        <div class="skfoot"><span>Seules les pièces normales comptent quand tu proposes.</span><button class="btn" data-sk="tipok">Compris</button></div>
+      </div>`;
     },
   };
 }

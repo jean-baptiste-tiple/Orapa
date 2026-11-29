@@ -317,9 +317,13 @@ svg.board .lbl.pair rect{stroke:var(--fg);stroke-width:3px}
 .ghost.pen{padding:7px 12px;font-size:13px}
 .ghost.pen[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-fg)}
 .draftbar:has(.pen[aria-pressed="true"]){border-style:dashed;border-color:var(--accent)}
-.sktip{display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border:1.5px solid var(--accent);border-radius:12px;background:var(--accent-soft);font-size:13.5px;line-height:1.45}
+.sktip{margin-top:12px;padding:10px 12px 12px;border:1.5px solid var(--accent);border-radius:12px;background:var(--accent-soft);font-size:13.5px;line-height:1.45}
+.skhead{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.skhead .bclose{margin-left:auto}
 .sktip .new{flex:none;background:var(--accent);color:var(--accent-fg);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 8px}
-.sktip .btn{flex:none;padding:6px 12px;font-size:13px}
-@media (max-width:560px){.sktip{flex-wrap:wrap}.sktip .btn{margin-left:auto}}
+.sktip ul{margin:0 0 8px;padding-left:18px}
+.sktip li{margin:2px 0}
+.skfoot{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
+.skfoot .btn{padding:6px 14px;font-size:13px;margin-left:auto}
 svg.board[data-board="opp"],svg.board[data-board="secret"]{cursor:pointer}
 @media (max-width:420px){.ghost.pen span{display:none}}
