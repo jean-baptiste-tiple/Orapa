@@ -342,7 +342,7 @@ function draftBarHtml() {
       <button class="ibtn" data-act="flip" title="Retourner (F)" aria-label="Retourner" ${UI.sel ? '' : 'disabled'}>${ic('flip')}</button>
       <button class="ibtn" data-act="remove" title="Retirer la pièce en main (Suppr)" aria-label="Retirer" ${UI.sel ? '' : 'disabled'}>${ic('x')}</button>
       ${sketch.pencilBtn()}
-      <button class="ghost" data-act="cleardraft" title="Tout effacer du brouillon : pièces, crayon, marques">${ic('trash')}Effacer</button>
+      ${sketch.clearBtn()}
     </div>
   </div>
   <p class="hint">${UI.sel ? (sketch.S.pencil ? 'Pièce au crayon : clique dans la grille pour poser cette hypothèse.' : 'Pièce en main : clique dans la grille pour la poser, ou ✕ pour la remettre de côté.') : sketch.S.pencil ? 'Crayon actif : les pièces posées sont des hypothèses (pointillés), jamais envoyées.' : `Touche une case pour noter sa couleur et sa forme possibles, ou la barrer ✕. ${opp()} ne voit rien.`}</p>`;
@@ -513,7 +513,6 @@ document.addEventListener('click', async ev => {
     if (a === 'cancel') UI.confirm = false;
     if (a === 'submit') { UI.confirm = false; append({ t: 'guess', by: rec.role, map: rec.hyp.map(p => ({ ...p })) }); }
     if (a === 'pass') append({ t: 'guess', by: rec.role, map: [] });
-    if (a === 'cleardraft') sketch.clear();
     if (a === 'rematch') {
       const c = rndCode();
       store('eclats-game-' + c, newRec(c, rec.role, { opp: rec.opp, ext: rec.ext, me: rec.me, joined: true, ...(rec.ai ? { ai: { level: rec.ai.level } } : {}) }));

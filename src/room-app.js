@@ -286,7 +286,7 @@ function draftBarHtml() {
       <button class="ibtn" data-act="flip" title="Retourner (F)" aria-label="Retourner" ${UI.sel ? '' : 'disabled'}>${ic('flip')}</button>
       <button class="ibtn" data-act="remove" title="Retirer la pièce en main (Suppr)" aria-label="Retirer" ${UI.sel ? '' : 'disabled'}>${ic('x')}</button>
       ${sketch.pencilBtn()}
-      <button class="ghost" data-act="cleardraft" title="Tout effacer du brouillon : pièces, crayon, marques">${ic('trash')}Effacer</button>
+      ${sketch.clearBtn()}
     </div>
   </div>
   <p class="hint">${UI.sel ? (sketch.S.pencil ? 'Pièce au crayon : clique dans la grille pour poser cette hypothèse.' : 'Pièce en main : clique dans la grille pour la poser.') : sketch.S.pencil ? 'Crayon actif : les pièces posées sont des hypothèses (pointillés), jamais envoyées.' : 'Touche une case pour noter sa couleur et sa forme possibles, ou la barrer ✕. Personne ne voit ton brouillon.'}</p>`;
@@ -451,7 +451,6 @@ document.addEventListener('click', async ev => {
     if (a === 'rot' && UI.sel) UI.sel.rot = (UI.sel.rot + 1) % 4;
     if (a === 'flip' && UI.sel) UI.sel.flip = UI.sel.flip ? 0 : 1;
     if (a === 'remove') UI.sel = null;
-    if (a === 'cleardraft') sketch.clear();
     if (a === 'guess') UI.confirm = true;
     if (a === 'cancel') UI.confirm = false;
     if (a === 'submit') {
