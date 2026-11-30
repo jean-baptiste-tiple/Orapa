@@ -168,6 +168,22 @@ a.btn{display:inline-block;text-decoration:none}
 .linkbtn{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .notice{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}
 .turnbar .confirm{background:var(--panel);margin-top:0}
+/* Confirmation « Proposer ma solution » : bulle sous le bouton, alignée à droite, action principale à droite */
+.guesswrap{position:relative;display:inline-flex}
+.guessconfirm{position:absolute;right:0;top:calc(100% + 10px);z-index:12;width:320px;background:var(--panel);color:var(--fg);border:1.5px solid var(--danger);border-radius:12px;padding:14px;box-shadow:0 12px 32px rgba(20,24,36,.28);font-size:14px;text-align:left}
+.guessconfirm::before{content:"";position:absolute;right:28px;top:-7px;width:12px;height:12px;background:var(--panel);border-left:1.5px solid var(--danger);border-top:1.5px solid var(--danger);transform:rotate(45deg)}
+.guessconfirm b{font-size:15px}
+.guessconfirm p{margin:6px 0 12px;color:var(--muted);line-height:1.4}
+.guessconfirm .row{justify-content:flex-end;gap:8px}
+.guessconfirm .btn{padding:8px 14px;font-size:14px}
+.guessconfirm kbd{font-size:11px;opacity:.7;margin-left:4px}
+.turn .guessconfirm .btn:not(.danger){background:var(--panel);border-color:var(--line);color:var(--fg)}
+.turn .guessconfirm .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+@media (max-width:700px){
+  .guessconfirm{position:fixed;left:12px;right:12px;top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:auto}
+  .guessconfirm::before,.guessconfirm kbd{display:none}
+  .guessconfirm .btn{flex:1;padding:11px 14px}
+}
 @media (max-width:760px){
   .turn{padding:12px 14px;gap:10px}
   .turn .ico{display:none}

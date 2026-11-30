@@ -162,6 +162,14 @@ function renderLobby() {
 }
 
 // Questions vues par ce joueur (Course : les siennes ; Table : toutes), numérotées.
+// Confirmation avant de proposer : bulle accrochée sous le bouton, alignée à droite (en bas d'écran sur mobile).
+function confirmHtml(risk, pencil) {
+  return `<div class="guessconfirm" role="alertdialog" aria-label="Confirmer : proposer ta solution">
+    <b>Proposer ta solution ?</b>
+    <p>${risk}${pencil ? ` Tes ${pencil} pièce${pencil > 1 ? 's' : ''} en hypothèse ne compte${pencil > 1 ? 'nt' : ''} pas.` : ''}</p>
+    <div class="row"><button class="btn" data-act="cancel">Pas encore <kbd>Esc</kbd></button><button class="btn danger" data-act="submit">Oui, je propose</button></div>
+  </div>`;
+}
 // Résultat de rayon de référence pour les notes : la question surlignée, sinon la dernière.
 function lastRay() {
   if (!V || !V.isPlayer) return null;
@@ -225,7 +233,7 @@ function turnHtml() {
   const acts = `<div class="tacts" role="group" aria-label="Actions">
     <button class="tbtn" data-mode="ray" aria-pressed="${s.canAsk && UI.mode === 'ray'}" ${s.canAsk ? '' : 'disabled'}>${ICON.ray}<span>Envoyer un rayon</span></button>
     <button class="tbtn" data-mode="probe" aria-pressed="${s.canAsk && UI.mode === 'probe'}" ${s.canAsk ? '' : 'disabled'}>${ICON.probe}<span>Sonder une case</span></button>
-    <button class="tbtn" data-act="guess" ${s.canGuess && complete ? '' : 'disabled'} title="${complete ? 'Proposer ta solution' : `Pose les ${n()} pièces de ta solution pour proposer`}">${ICON.solve}<span>Proposer</span>${complete ? '' : `<em>${draft.hyp.length}/${n()}</em>`}</button>
+    <span class="guesswrap"><button class="tbtn" data-act="guess" aria-haspopup="dialog" aria-expanded="${!!(UI.confirm && s.canGuess)}" ${s.canGuess && complete ? '' : 'disabled'} title="${complete ? 'Proposer ta solution' : `Pose les ${n()} pièces de ta solution pour proposer`}">${ICON.solve}<span>Proposer</span>${complete ? '' : `<em>${draft.hyp.length}/${n()}</em>`}</button>${UI.confirm && s.canGuess ? confirmHtml(V.mode === 'race' ? `S'il y a une erreur : +${penTxt(V.penalty)} sur ton score, et tu continues.` : 'S\'il y a la moindre erreur, tu es éliminé.', draft.pencil?.length) : ''}</span>
   </div>`;
   let cls = 'turn', ico = dots, t1, t2;
   if (V.mode === 'race') {
@@ -312,7 +320,6 @@ function renderGame() {
   const shared = V.mode === 'table' || watch;
   const side = V.mode === 'race' ? raceBoardHtml() : tableOrderHtml();
   $('#app').innerHTML = `<div class="turnbar">${turnHtml()}
-    ${UI.confirm && s.canGuess ? `<div class="confirm"><p><b>Tu proposes ta solution.</b> ${draft.pencil?.length ? `Tes ${draft.pencil.length} pièce${draft.pencil.length > 1 ? 's' : ''} en hypothèse ne compte${draft.pencil.length > 1 ? 'nt' : ''} pas. ` : ''}${V.mode === 'race' ? `S'il y a une erreur : +${penTxt(V.penalty)} sur ton score, et tu continues.` : 'S\'il y a la moindre erreur, tu es éliminé.'}</p><div class="row"><button class="btn danger" data-act="submit">Oui, je propose</button><button class="btn" data-act="cancel">Pas encore</button></div></div>` : ''}
     ${UI.msg ? `<div class="notice">${UI.msg}</div>` : ''}</div>
   <div class="game room">
     <section class="panel a-hist">
@@ -447,6 +454,7 @@ function cellFromEvent(svg, ev) {
 
 document.addEventListener('click', async ev => {
   const t = ev.target, a = t.closest('[data-act]')?.dataset.act;
+  if (UI.confirm && !t.closest('.guesswrap')) { UI.confirm = false; render(); if (!a) return; }
   if (V && V.isPlayer && V.phase !== 'lobby' && sketch.click(t)) return;
   if (a) {
     if (a === 'theme') { prefs.ui = prefs.ui === 'dark' ? 'light' : 'dark'; savePrefs(); }
@@ -462,7 +470,7 @@ document.addEventListener('click', async ev => {
     if (a === 'rot' && UI.sel) UI.sel.rot = (UI.sel.rot + 1) % 4;
     if (a === 'flip' && UI.sel) UI.sel.flip = UI.sel.flip ? 0 : 1;
     if (a === 'remove') UI.sel = null;
-    if (a === 'guess') UI.confirm = true;
+    if (a === 'guess') { UI.confirm = !UI.confirm; render(); if (UI.confirm) document.querySelector('.guessconfirm [data-act="cancel"]')?.focus(); return; }
     if (a === 'cancel') UI.confirm = false;
     if (a === 'submit') {
       UI.confirm = false;
@@ -548,6 +556,7 @@ document.addEventListener('keydown', ev => {
   if (l && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); l.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
   if (ev.target.tagName === 'INPUT') return;
   if (ev.key === 'Escape' && UI.rules) { UI.rules = false; render(); return; }
+  if (ev.key === 'Escape' && UI.confirm) { UI.confirm = false; render(); return; }
   if (V && V.isPlayer && V.phase !== 'lobby' && !UI.rules && sketch.key(ev, UI.hover)) { ev.preventDefault(); return; }
   if (ev.key === 'Escape') { if (UI.sel) { UI.sel = null; render(); } return; }
   if (!UI.sel) return;

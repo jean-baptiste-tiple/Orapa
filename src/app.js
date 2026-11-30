@@ -326,6 +326,14 @@ function lastRay() {
   const q = rays.find(q => q.n === UI.hl) || rays[rays.length - 1];
   return q ? { n: q.n, color: q.a.color } : null;
 }
+// Confirmation avant de proposer : bulle accrochée sous le bouton, alignée à droite (en bas d'écran sur mobile).
+function confirmHtml(risk, pencil) {
+  return `<div class="guessconfirm" role="alertdialog" aria-label="Confirmer : proposer ta solution">
+    <b>Proposer ta solution ?</b>
+    <p>${risk}${pencil ? ` Tes ${pencil} pièce${pencil > 1 ? 's' : ''} en hypothèse ne compte${pencil > 1 ? 'nt' : ''} pas.` : ''}</p>
+    <div class="row"><button class="btn" data-act="cancel">Pas encore <kbd>Esc</kbd></button><button class="btn danger" data-act="submit">Oui, je propose</button></div>
+  </div>`;
+}
 // Questions numérotées avec leur réponse, à partir du journal.
 function questions() {
   const out = []; let n = 0;
@@ -371,7 +379,7 @@ function turnBarHtml(st, myTurn, n) {
   const acts = `<div class="tacts" role="group" aria-label="Actions du tour">
     <button class="tbtn" data-mode="ray" aria-pressed="${canAsk && UI.mode === 'ray'}" ${canAsk ? '' : 'disabled'}>${ICON.ray}<span>Envoyer un rayon</span></button>
     <button class="tbtn" data-mode="probe" aria-pressed="${canAsk && UI.mode === 'probe'}" ${canAsk ? '' : 'disabled'}>${ICON.probe}<span>Sonder une case</span></button>
-    <button class="tbtn" data-act="guess" ${myTurn && complete ? '' : 'disabled'} title="${complete ? 'Proposer ta solution' : `Pose les ${n} pièces de ta solution pour pouvoir proposer`}">${ICON.solve}<span>Proposer ma solution</span>${complete ? '' : `<em>${rec.hyp.length}/${n}</em>`}</button>
+    <span class="guesswrap"><button class="tbtn" data-act="guess" aria-haspopup="dialog" aria-expanded="${!!(UI.confirm && myTurn)}" ${myTurn && complete ? '' : 'disabled'} title="${complete ? 'Proposer ta solution' : `Pose les ${n} pièces de ta solution pour pouvoir proposer`}">${ICON.solve}<span>Proposer ma solution</span>${complete ? '' : `<em>${rec.hyp.length}/${n}</em>`}</button>${UI.confirm && myTurn ? confirmHtml(`S'il y a la moindre erreur, tu perds la partie.`, rec.pencil?.length) : ''}</span>
   </div>`;
   let cls = 'turn', ico = dots, t1, t2;
   if (myTurn) {
@@ -405,7 +413,6 @@ function renderGame() {
   const reveal = rec.oppReveal ? rec.oppReveal.map : null;
   const guessedMe = rec.log.some(e => e.t === 'verdict' && e.by === role && e.correct);
   $('#app').innerHTML = `<div class="turnbar">${turnBarHtml(st, myTurn, n)}
-    ${UI.confirm && myTurn ? `<div class="confirm"><p><b>Tu proposes ta solution.</b> S'il y a la moindre erreur, tu perds la partie.${rec.pencil?.length ? ` Tes ${rec.pencil.length} pièce${rec.pencil.length > 1 ? 's' : ''} en hypothèse ne compte${rec.pencil.length > 1 ? 'nt' : ''} pas.` : ''}</p><div class="row"><button class="btn danger" data-act="submit">Oui, je propose</button><button class="btn" data-act="cancel">Pas encore</button></div></div>` : ''}
     ${UI.msg ? `<div class="notice">${UI.msg}</div>` : ''}</div>
   <div class="game">
     <section class="panel a-hist">
@@ -487,6 +494,7 @@ function cellFromEvent(svg, ev) {
 }
 document.addEventListener('click', async ev => {
   const t = ev.target, act = t.closest('[data-act]');
+  if (UI.confirm && !t.closest('.guesswrap')) { UI.confirm = false; render(); if (!act) return; }
   if (rec && phase() === 'game' && sketch.click(t)) return;
   if (act) {
     const a = act.dataset.act;
@@ -520,7 +528,7 @@ document.addEventListener('click', async ev => {
       rec.ready = true; UI.sel = null; UI.testShot = null; saveRec();
       send({ type: 'ready', commit: rec.commit }); await reconcile();
     }
-    if (a === 'guess') UI.confirm = true;
+    if (a === 'guess') { UI.confirm = !UI.confirm; render(); if (UI.confirm) document.querySelector('.guessconfirm [data-act="cancel"]')?.focus(); return; }
     if (a === 'cancel') UI.confirm = false;
     if (a === 'submit') { UI.confirm = false; append({ t: 'guess', by: rec.role, map: rec.hyp.map(p => ({ ...p })) }); }
     if (a === 'pass') append({ t: 'guess', by: rec.role, map: [] });
@@ -618,6 +626,7 @@ document.addEventListener('keydown', ev => {
   if (l && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); l.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
   if (ev.target.tagName === 'INPUT') return;
   if (ev.key === 'Escape' && UI.rules) { UI.rules = false; render(); return; }
+  if (ev.key === 'Escape' && UI.confirm) { UI.confirm = false; render(); return; }
   if (rec && phase() === 'game' && !UI.rules && sketch.key(ev, UI.hover && UI.hover.b === 'opp' ? UI.hover : null)) { ev.preventDefault(); return; }
   if (ev.key === 'Escape') { if (UI.sel) { UI.sel = null; render(); } return; }
   if (!UI.sel) return;
