@@ -3,7 +3,7 @@
 import { activeDefs, cellName, COLOR_NAME, MIX_TABLE, canonical, inside } from './engine.js';
 import { PENALTIES, IDLE_SKIP_MS, raceScore } from './room.js';
 import { roomBackend, detectRoomServer, playerId, newRoomCode } from './roomnet.js';
-import { createSketch } from './sketch.js';
+import { createSketch, knownEmpty } from './sketch.js';
 import { esc, C, M, piecesSvg, boardSvg, miniSvg, tok, sw, ic, ICON, dots, legendHtml, labelData } from './draw.js';
 
 const online = await detectRoomServer();
@@ -26,7 +26,7 @@ const saveDraft = () => save(tabStore, 'eclats-room-draft-' + code, draft);
 let V = null, offset = 0, missing = false, busy = false;
 const UI = { sel: null, hover: null, mode: 'ray', hl: null, confirm: false, msg: null, rules: false, copied: false, watch: null, joinErr: null };
 // Notes et hypothèses (bulle de notes, pièces en hypothèse, trajets, gomme), comme dans le duel.
-const sketch = createSketch({ ui: UI, draft: () => draft, save: () => saveDraft(), render: () => render(), ext: () => V?.ext, board: 'secret', prefs, savePrefs, lastResult: () => lastRay(), allowDraw: () => !!V && V.phase !== 'lobby' && !(UI.mode === 'probe' && myState().canAsk) });
+const sketch = createSketch({ ui: UI, draft: () => draft, save: () => saveDraft(), render: () => render(), ext: () => V?.ext, board: 'secret', prefs, savePrefs, lastResult: () => lastRay(), rayAt: l => rayAt(l), empties: () => knownEmpty(myQuestions(), V.ext), allowDraw: () => !!V && V.phase !== 'lobby' && !(UI.mode === 'probe' && myState().canAsk) });
 const now = () => Date.now() + offset;
 const P = id => V.players.find(p => p.id === id) || { name: '?', color: '#888', id };
 const nameOf = id => id === me ? 'toi' : esc(P(id).name);
@@ -170,6 +170,11 @@ function confirmHtml(risk, pencil) {
     <div class="row"><button class="btn" data-act="cancel">Pas encore <kbd>Esc</kbd></button><button class="btn danger" data-act="submit">Oui, je propose</button></div>
   </div>`;
 }
+// Couleur du dernier rayon entré ou ressorti par ce repère (un tracé qui en part prend cette couleur).
+function rayAt(label) {
+  const q = (myQuestions()).filter(q => q.kind === 'ray' && q.a && (q.entry === label || q.a.exit === label)).pop();
+  return q ? q.a.color : null;
+}
 // Résultat de rayon de référence pour les notes : la question surlignée, sinon la dernière.
 function lastRay() {
   if (!V || !V.isPlayer) return null;
@@ -294,17 +299,16 @@ function draftBarHtml() {
     <span class="dlabel">Ma solution <span class="muted">${draft.hyp.length}/${n()}</span></span>
     <div class="dpieces">${activeDefs(V.ext).map(d => {
       const used = draft.hyp.some(p => p.id === d.id), sel = UI.sel && UI.sel.id === d.id;
-      return `<button data-pick="${d.id}" aria-pressed="${!!sel}" class="${used && !sel ? 'used' : ''}" title="${d.name} ${COLOR_NAME[d.color]}" aria-label="${d.name} ${COLOR_NAME[d.color]}">${miniSvg(d.id, sel ? UI.sel.rot : 0, sel ? UI.sel.flip : 0, 40, 26)}</button>`;
+      return `<button data-pick="${d.id}" aria-pressed="${!!sel}" class="${used && !sel ? 'used' : ''}" title="${d.name} ${COLOR_NAME[d.color]}${used ? ' : déjà dans ta solution, clique pour en poser des copies en hypothèse' : ''}" aria-label="${d.name} ${COLOR_NAME[d.color]}${used ? ', copie en hypothèse' : ''}">${miniSvg(d.id, sel ? UI.sel.rot : 0, sel ? UI.sel.flip : 0, 40, 26)}</button>`;
     }).join('')}</div>
     <div class="dtools">
       ${UI.sel ? `<button class="ibtn" data-act="rot" title="Pivoter (R)" aria-label="Pivoter" ${UI.sel ? '' : 'disabled'}>${ic('rotate')}</button>
       <button class="ibtn" data-act="flip" title="Miroir (F)" aria-label="Miroir" ${UI.sel ? '' : 'disabled'}>${ic('flip')}</button>
       <button class="ibtn" data-act="remove" title="Remettre de côté la pièce en main (Suppr)" aria-label="Remettre de côté" ${UI.sel ? '' : 'disabled'}>${ic('x')}</button>` : ''}
-      ${sketch.pencilBtn()}${sketch.eraserBtn()}
-      ${sketch.clearBtn()}
+      ${sketch.eraserBtn()}
     </div>
   </div>
-  <p class="hint">${UI.sel ? (sketch.S.pencil ? 'Hypothèse en main : clique pour la poser en pointillés, autant de fois que tu veux. Échap ou ✕ pour la lâcher.' : 'Pièce en main : clique dans la grille pour l\'ajouter à ta solution.') : sketch.S.pencil ? 'Hypothèse active : les pièces posées sont en pointillés et ne font pas partie de ta solution.' : 'Touche une case pour la noter (couleur, miroir ╱ ╲, vide) ; glisse à la souris pour tracer un rayon. Personne ne voit tes notes.'}</p>`;
+  <p class="hint">${UI.sel ? (UI.sel.pencil ? 'Copie en hypothèse : clique pour la poser en pointillés, autant de fois que tu veux. Échap ou ✕ pour la lâcher.' : 'Pièce en main : clique dans la grille pour l\'ajouter à ta solution.') : `Touche une case pour la noter, glisse à la souris pour tracer un rayon. Une pièce déjà posée, reprise dans la barre, se pose en hypothèse. Personne ne voit tes notes.`}</p>`;
 }
 
 function renderGame() {
@@ -343,7 +347,7 @@ function renderGame() {
       </section>
       <section class="panel">
         <div class="phead"><h2>Couleurs</h2><span class="muted" style="font-size:13px">pièces touchées → rayon</span></div>
-        ${legendHtml(hlQ ? hlQ.a.color : null, V.ext)}
+        ${legendHtml(hlQ ? hlQ.a.color : watch ? null : lastRay()?.color ?? null, V.ext)}
       </section>
     </div>
   </div>`;
@@ -418,14 +422,13 @@ function renderRules() {
     <li>Quand quelqu'un trouve, les joueurs suivants du même tour peuvent encore proposer leur solution. Ensuite la partie s'arrête : plusieurs gagnants sont possibles.</li>
     <li>Pas de chrono. Si un joueur ne joue plus depuis 2 min, n'importe qui peut passer son tour.</li></ul>`}
   <h3>Tes notes et ta solution</h3>
-  <ul><li><b>Ma solution</b> : choisis une pièce sous la grille et pose-la. Les pièces pleines forment ta solution, celle que tu proposes (compteur « Ma solution 3/5 »).</li>
-  <li><b>Hypothèse</b> : bouton activé, les pièces posées sont des hypothèses en pointillés, autant que tu veux (même plusieurs fois la même). Elles ne sont jamais proposées.</li>
-  <li><b>Noter une case</b> : touche une case. Une bulle s'ouvre : choisis la couleur supposée (ou ?) puis la forme (● occupée, ■ pleine, ou un triangle), ou « Case vide ».</li>
-  <li><b>Trajet</b> : dans la bulle, onglet « Trajet », note le passage d'un rayon dans la case (droit ou qui tourne). « Tracer un rayon » le dessine sur plusieurs cases, en glissant ou en touchant les cases une à une. À la souris, glisser d'une case à l'autre trace directement.</li>
-  <li><b>Noter plusieurs cases</b> : la même note sur plusieurs cases d'affilée, une par toucher.</li>
-  <li><b>Gomme</b> : touche ou glisse sur les cases pour effacer d'un coup notes, trajets et pièces entières. « Annuler » (ou Ctrl+Z) rattrape le dernier coup de gomme.</li>
-  <li><b>Tout effacer</b> vide ta solution, tes hypothèses et tes notes, après confirmation.</li>
-  <li>Au clavier : survole une case et tape X pour la marquer vide ; bulle ouverte, 1 à 6 choisissent la forme.</li></ul>
+  <ul><li><b>Ma solution</b> : choisis une pièce sous la grille et pose-la. Le premier exemplaire de chaque pièce forme ta solution, celle que tu proposes (compteur « Ma solution 3/5 »).</li>
+  <li><b>Hypothèses</b> : reprends dans la barre une pièce déjà posée : tu poses des copies en pointillés, dans le même sens, autant que tu veux. Elles ne sont jamais proposées.</li>
+  <li><b>Noter une case</b> : touche une case. Une bulle s'ouvre : la couleur supposée (celle du dernier résultat est proposée), puis occupée ou miroir en biais ╱ ╲, ou « Vide ».</li>
+  <li><b>Tracer un rayon</b> : à la souris, glisse d'une case à l'autre. Le tracé prend la couleur du dernier résultat, ou celle du rayon dont tu pars du repère.</li>
+  <li><b>Cases vides certaines</b> : grisées d'office quand un rayon incolore ressort juste en face, ou qu'une case sondée est vide.</li>
+  <li><b>Gomme</b> : touche ou glisse sur les cases pour effacer notes, tracés et pièces entières. « Annuler » (ou Ctrl+Z) rattrape le dernier coup ; « Tout effacer » vide tout, après confirmation.</li>
+  <li>Au clavier : survole une case et tape X pour la marquer vide ; bulle ouverte, 1 à 3 choisissent la forme.</li></ul>
   <h3>Les rayons</h3>
   <ul><li>Un rayon part d'un des 36 repères du bord et avance tout droit. Face en biais : il tourne à 90°. Face droite : demi-tour.</li>
   <li>Il prend la couleur de chaque pièce touchée, une fois par couleur. Le blanc éclaircit. La transparente renvoie sans colorer. La noire absorbe.</li>
