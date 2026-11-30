@@ -34,7 +34,7 @@ const saveRec = () => { if (rec) store('eclats-game-' + rec.code, rec); };
 const UI = { sel: null, hover: null, mode: 'ray', hl: null, confirm: false, msg: null, testShot: null, rules: false,
   peers: [], conn: null, revealed: false, copied: false, joinPending: false };
 // Notes et hypothèses (bulle de notes, pièces en hypothèse, trajets, gomme) sur la grille de l'adversaire.
-const sketch = createSketch({ ui: UI, draft: () => rec, save: () => saveRec(), render: () => render(), ext: () => rec?.ext, board: 'opp', prefs, savePrefs, allowDraw: () => phase() === 'game' && !(UI.mode === 'probe' && (st => st.turn === rec.role && !st.waiting && !st.over && !st.pending)(derive(rec.log))) });
+const sketch = createSketch({ ui: UI, draft: () => rec, save: () => saveRec(), render: () => render(), ext: () => rec?.ext, board: 'opp', prefs, savePrefs, lastResult: () => lastRay(), allowDraw: () => phase() === 'game' && !(UI.mode === 'probe' && (st => st.turn === rec.role && !st.waiting && !st.over && !st.pending)(derive(rec.log))) });
 
 // ---------- Utilitaires ----------
 const $ = s => document.querySelector(s);
@@ -319,6 +319,13 @@ function histItem(s) {
   if (s.kind === 'probe') return `<li data-n="${s.n}" class="${cls}"><span class="cname">Case</span>${tok(cellName(s.x, s.y))}<span class="arrow">→</span>${s.a.color ? sw(s.a.color) : ''}<span class="cname">${s.a.text}</span></li>`;
   return `<li data-n="${s.n}" class="${cls}">${tok(s.entry)}<span class="arrow">→</span>${s.a.exit ? tok(s.a.exit, s.a.color) : tok('✕', 'absorbé')}<span class="cname">${s.a.color}</span></li>`;
 }
+// Résultat de rayon de référence pour les notes : la question surlignée, sinon la dernière.
+function lastRay() {
+  if (!rec) return null;
+  const rays = questions().filter(q => q.by === rec.role && q.kind === 'ray' && q.a);
+  const q = rays.find(q => q.n === UI.hl) || rays[rays.length - 1];
+  return q ? { n: q.n, color: q.a.color } : null;
+}
 // Questions numérotées avec leur réponse, à partir du journal.
 function questions() {
   const out = []; let n = 0;
@@ -345,7 +352,7 @@ function draftBarHtml() {
       ${sketch.clearBtn()}
     </div>
   </div>
-  <p class="hint">${UI.sel ? (sketch.S.pencil ? 'Hypothèse en main : clique dans la grille pour la poser (en pointillés).' : 'Pièce en main : clique dans la grille pour l\'ajouter à ta solution, ou ✕ pour la remettre de côté.') : sketch.S.pencil ? 'Hypothèse active : les pièces posées sont en pointillés et ne font pas partie de ta solution.' : `Touche une case pour la noter : couleur, forme, trajet, ou case vide. ${opp()} ne voit pas tes notes.`}</p>`;
+  <p class="hint">${UI.sel ? (sketch.S.pencil ? 'Hypothèse en main : clique pour la poser en pointillés, autant de fois que tu veux. Échap ou ✕ pour la lâcher.' : 'Pièce en main : clique dans la grille pour l\'ajouter à ta solution, ou ✕ pour la remettre de côté.') : sketch.S.pencil ? 'Hypothèse active : les pièces posées sont en pointillés et ne font pas partie de ta solution.' : `Touche une case pour la noter (couleur, miroir ╱ ╲, vide) ; glisse à la souris pour tracer un rayon. ${opp()} ne voit pas tes notes.`}</p>`;
 }
 function turnBarHtml(st, myTurn, n) {
   const role = rec.role;
@@ -409,7 +416,7 @@ function renderGame() {
       <div class="phead"><h2>Grille de ${opp()}</h2>${reveal ? '<span class="muted" style="font-size:13px">Sa vraie carte est en pointillés</span>' : '<span class="muted" style="font-size:13px">Flèche vers la grille : entrée du rayon · vers l\'extérieur : sortie</span>'}</div>
       ${boardSvg({ id: 'opp', aria: `Grille de ${rec.opp}`, marks: rec.marks, labels: myL.L, hlLabels, clickLabels: myTurn && !st.pending && UI.mode === 'ray' && !UI.sel,
         ghost: sketch.ghost(UI.hover && UI.hover.b === 'opp' ? UI.hover : null), cellHl: probeHover || sketch.cell(), probes: mine.filter(q => q.kind === 'probe' && q.a).map(q => ({ x: q.x, y: q.y, color: q.a.color })),
-        under: reveal ? piecesSvg(reveal, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && myTurn && !st.pending ? null : UI.hover && UI.hover.b === 'opp' ? UI.hover : null)}</g>` }).replace(/^/, `<div class="bwrap ${sketch.tracing() || sketch.erasing() ? 'tracing' : ''}">`) + sketch.bubbleHtml() + '</div>'}
+        under: reveal ? piecesSvg(reveal, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && myTurn && !st.pending ? null : UI.hover && UI.hover.b === 'opp' ? UI.hover : null)}</g>` }).replace(/^/, `<div class="bwrap ${sketch.erasing() ? 'erasing' : ''}">`) + sketch.bubbleHtml() + '</div>'}
       ${sketch.tipHtml()}${draftBarHtml()}
     </section>
     <div class="stack a-mine">

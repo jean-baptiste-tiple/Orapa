@@ -26,7 +26,7 @@ const saveDraft = () => save(tabStore, 'eclats-room-draft-' + code, draft);
 let V = null, offset = 0, missing = false, busy = false;
 const UI = { sel: null, hover: null, mode: 'ray', hl: null, confirm: false, msg: null, rules: false, copied: false, watch: null, joinErr: null };
 // Notes et hypothèses (bulle de notes, pièces en hypothèse, trajets, gomme), comme dans le duel.
-const sketch = createSketch({ ui: UI, draft: () => draft, save: () => saveDraft(), render: () => render(), ext: () => V?.ext, board: 'secret', prefs, savePrefs, allowDraw: () => !!V && V.phase !== 'lobby' && !(UI.mode === 'probe' && myState().canAsk) });
+const sketch = createSketch({ ui: UI, draft: () => draft, save: () => saveDraft(), render: () => render(), ext: () => V?.ext, board: 'secret', prefs, savePrefs, lastResult: () => lastRay(), allowDraw: () => !!V && V.phase !== 'lobby' && !(UI.mode === 'probe' && myState().canAsk) });
 const now = () => Date.now() + offset;
 const P = id => V.players.find(p => p.id === id) || { name: '?', color: '#888', id };
 const nameOf = id => id === me ? 'toi' : esc(P(id).name);
@@ -162,6 +162,13 @@ function renderLobby() {
 }
 
 // Questions vues par ce joueur (Course : les siennes ; Table : toutes), numérotées.
+// Résultat de rayon de référence pour les notes : la question surlignée, sinon la dernière.
+function lastRay() {
+  if (!V || !V.isPlayer) return null;
+  const rays = myQuestions().filter(q => q.kind === 'ray' && q.a);
+  const q = rays.find(q => q.n === UI.hl) || rays[rays.length - 1];
+  return q ? { n: q.n, color: q.a.color } : null;
+}
 function myQuestions() {
   if (V.mode === 'race') return (V.race?.[me]?.qs || []).map((q, i) => ({ ...q, by: me, n: i + 1 }));
   return (V.table?.qs || []).map((q, i) => ({ ...q, n: i + 1 }));
@@ -289,7 +296,7 @@ function draftBarHtml() {
       ${sketch.clearBtn()}
     </div>
   </div>
-  <p class="hint">${UI.sel ? (sketch.S.pencil ? 'Hypothèse en main : clique dans la grille pour la poser (en pointillés).' : 'Pièce en main : clique dans la grille pour l\'ajouter à ta solution.') : sketch.S.pencil ? 'Hypothèse active : les pièces posées sont en pointillés et ne font pas partie de ta solution.' : 'Touche une case pour la noter : couleur, forme, trajet, ou case vide. Personne ne voit tes notes.'}</p>`;
+  <p class="hint">${UI.sel ? (sketch.S.pencil ? 'Hypothèse en main : clique pour la poser en pointillés, autant de fois que tu veux. Échap ou ✕ pour la lâcher.' : 'Pièce en main : clique dans la grille pour l\'ajouter à ta solution.') : sketch.S.pencil ? 'Hypothèse active : les pièces posées sont en pointillés et ne font pas partie de ta solution.' : 'Touche une case pour la noter (couleur, miroir ╱ ╲, vide) ; glisse à la souris pour tracer un rayon. Personne ne voit tes notes.'}</p>`;
 }
 
 function renderGame() {
@@ -316,7 +323,7 @@ function renderGame() {
       <div class="phead"><h2>La carte à trouver</h2><span class="muted" style="font-size:13px">${over ? 'Vraie carte en pointillés' : shared ? 'Rayons de toute la table' : 'Tes rayons seulement'}</span></div>
       ${boardSvg({ id: 'secret', aria: 'Carte à trouver', marks: draft.marks, labels: L.L, hlLabels, clickLabels: s.canAsk && UI.mode === 'ray' && !UI.sel,
         ghost: sketch.ghost(UI.hover), cellHl: probeHover || sketch.cell(), probes: qs.filter(q => q.kind === 'probe').map(q => ({ x: q.x, y: q.y, color: q.a.color })),
-        under: over && V.secret ? piecesSvg(V.secret.map, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && s.canAsk ? null : UI.hover)}</g>` }).replace(/^/, `<div class="bwrap ${sketch.tracing() || sketch.erasing() ? 'tracing' : ''}">`) + sketch.bubbleHtml() + '</div>'}
+        under: over && V.secret ? piecesSvg(V.secret.map, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && s.canAsk ? null : UI.hover)}</g>` }).replace(/^/, `<div class="bwrap ${sketch.erasing() ? 'erasing' : ''}">`) + sketch.bubbleHtml() + '</div>'}
       ${sketch.tipHtml()}${draftBarHtml()}
     </section>
     <div class="stack a-mine">

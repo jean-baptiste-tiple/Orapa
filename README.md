@@ -21,7 +21,7 @@ Site statique, sans étape de build : `index.html` + `src/`.
 | `src/ainet.js` + `src/ai-worker.js` | Adversaire IA branché comme une connexion : cache sa carte, répond, joue ses tours dans un Web Worker |
 | `api/game.js` | Fonction Vercel : relais des messages, journal officiel, contrôle des tours |
 | `src/main.js` | Point d'entrée : `?r=CODE` ouvre une salle à plusieurs, sinon le duel |
-| `src/sketch.js` | Brouillon au crayon : bulle de marquage d'une case (couleur + forme), pinceau épinglé, pièces en hypothèse |
+| `src/sketch.js` | Brouillon au crayon : bulle de marquage d'une case (couleur + occupée / miroir ╱ ╲), pinceau, tracés à la souris, pièces en hypothèse |
 | `src/draw.js` | Dessin partagé (grilles, rayons, repères, icônes, aide-mémoire des couleurs) |
 | `src/room.js` | Salles à plusieurs : Course et Table ouverte, scores, classement, vue filtrée par joueur (pur, testé) |
 | `src/roomnet.js` | Accès aux salles : `/api/room` en ligne, sinon mode test local entre onglets |
@@ -34,8 +34,9 @@ Site statique, sans étape de build : `index.html` + `src/`.
 Sur la grille à deviner (duel, IA, salles), trois mots pour trois choses :
 
 - **Ma solution** : les pièces pleines posées sous la grille (compteur « Ma solution 3/5 »), les seules proposées.
-- **Hypothèse** : bouton qui fait poser des pièces en pointillés (doublons permis), jamais proposées.
-- **Notes** : toucher une case ouvre une bulle (couleur, puis forme ou trajet, puis « Case vide », « Effacer la note », « Noter plusieurs cases » / « Tracer un rayon »). À la souris, glisser d'une case à l'autre trace un rayon.
+- **Hypothèse** : bouton qui fait poser des pièces en pointillés (doublons permis), jamais proposées. La pièce reste en main, dans le même sens, pour en poser plusieurs d'affilée ; Échap la lâche.
+- **Notes** : toucher une case ouvre une bulle de largeur fixe (couleur, puis occupée ou miroir ╱ ╲, « Vide », « Effacer », « Plusieurs cases »). La couleur proposée est celle du dernier résultat (ou de la question surlignée) quand elle désigne une seule pièce : rouge, jaune, bleu, blanc.
+- **Tracés** : glisser à la souris d'une case à l'autre dessine un rayon, dans la couleur exacte du dernier résultat (mélanges compris).
 
 La **Gomme** efface au toucher ou au glissé (notes, trajets, pièces entières) avec « Annuler » ; **Tout effacer** vide tout après confirmation.
 
