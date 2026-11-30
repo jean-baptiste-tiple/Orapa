@@ -105,6 +105,14 @@ kbd{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);border
 .lbl.click{cursor:pointer}
 .lbl.click rect{stroke:var(--accent);stroke-width:1.5}
 .lbl.click:hover rect{fill:var(--accent-soft);stroke-width:2.5}
+/* Repère déjà interrogé : curseur crayon, on peut tracer le trajet en glissant vers la grille */
+@media (hover:hover) and (pointer:fine){
+  .lbl.trace{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cpath d='M15 3l4 4L8 18H4v-4z' fill='%23fff' stroke='%23141824' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M13 5l4 4' stroke='%23141824' stroke-width='1.6'/%3E%3C/svg%3E") 3 19,crosshair}
+}
+.tip-hint{margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,.2);color:#9cc6ff;font-weight:600}
+.tracetip{margin-top:10px;display:flex;align-items:center;gap:8px;padding:8px 12px;border:1.5px dashed var(--accent);border-radius:10px;background:var(--accent-soft);font-size:13.5px;line-height:1.4}
+.tracetip span{flex:1;min-width:0}
+.tracetip .linkbtn{flex:none;font-weight:600;color:var(--accent)}
 .hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .hist li{display:flex;align-items:center;gap:8px;padding:8px;border-radius:10px;border:1px solid transparent;cursor:pointer;flex-wrap:wrap}
 .hist li:hover,.hist li.hl{background:var(--panel2);border-color:var(--line)}

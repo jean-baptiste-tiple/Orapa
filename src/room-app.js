@@ -180,7 +180,7 @@ function lastRay() {
   if (!V || !V.isPlayer) return null;
   const rays = myQuestions().filter(q => q.kind === 'ray' && q.a);
   const q = rays.find(q => q.n === UI.hl) || rays[rays.length - 1];
-  return q ? { n: q.n, color: q.a.color } : null;
+  return q ? { n: q.n, color: q.a.color, entry: q.entry, exit: q.a.exit } : null;
 }
 function myQuestions() {
   if (V.mode === 'race') return (V.race?.[me]?.qs || []).map((q, i) => ({ ...q, by: me, n: i + 1 }));
@@ -317,7 +317,7 @@ function renderGame() {
   const watch = over && UI.watch ? UI.watch : null;
   const qs = watch ? questionsOf(watch) : myQuestions();
   const hlQ = qs.find(q => q.n === UI.hl);
-  const L = labelData(qs);
+  const L = labelData(qs, { traceHint: !watch && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches });
   UI.tips = { secret: L.tips }; UI.pairs = { secret: L.pairs };
   const hlLabels = new Set(hlQ && hlQ.kind === 'ray' ? [hlQ.entry, hlQ.a.exit].filter(Boolean) : []);
   const probeHover = UI.mode === 'probe' && s.canAsk && !UI.sel && UI.hover ? [UI.hover.x, UI.hover.y] : hlQ && hlQ.kind === 'probe' ? [hlQ.x, hlQ.y] : null;
@@ -332,7 +332,7 @@ function renderGame() {
     </section>
     <section class="panel a-opp ${s.canAsk || s.canGuess ? 'ring' : ''}">
       <div class="phead"><h2>La carte à trouver</h2><span class="muted" style="font-size:13px">${over ? 'Vraie carte en pointillés' : shared ? 'Rayons de toute la table' : 'Tes rayons seulement'}</span></div>
-      ${boardSvg({ id: 'secret', aria: 'Carte à trouver', marks: draft.marks, labels: L.L, hlLabels, clickLabels: s.canAsk && UI.mode === 'ray' && !UI.sel,
+      ${boardSvg({ id: 'secret', aria: 'Carte à trouver', marks: draft.marks, labels: L.L, traceLabels: !watch, hlLabels, clickLabels: s.canAsk && UI.mode === 'ray' && !UI.sel,
         ghost: sketch.ghost(UI.hover), cellHl: probeHover || sketch.cell(), probes: qs.filter(q => q.kind === 'probe').map(q => ({ x: q.x, y: q.y, color: q.a.color })),
         under: over && V.secret ? piecesSvg(V.secret.map, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && s.canAsk ? null : UI.hover)}</g>` }).replace(/^/, `<div class="bwrap ${sketch.erasing() ? 'erasing' : ''}">`) + sketch.bubbleHtml() + '</div>'}
       ${sketch.tipHtml()}${draftBarHtml()}

@@ -57,7 +57,7 @@ export function boardSvg(o) {
     else if (e.side === 'L') { x = M / 2; y = cy(e.i); } else { x = M + W * C + M / 2; y = cy(e.i); }
     const info = o.labels && o.labels[e.label], hl = o.hlLabels && o.hlLabels.has(e.label);
     const fill = info ? labelFill(info.color) : 'var(--lbl)', tc = info ? labelTxt(info.color) : 'var(--lbltext)';
-    s += `<g class="lbl ${o.clickLabels ? 'click' : ''}" data-label="${e.label}" ${o.clickLabels ? `tabindex="0" role="button" aria-label="Envoyer un rayon depuis ${e.label}"` : ''}>`;
+    s += `<g class="lbl ${o.clickLabels ? 'click' : ''} ${o.traceLabels && info ? 'trace' : ''}" data-label="${e.label}" ${o.clickLabels ? `tabindex="0" role="button" aria-label="Envoyer un rayon depuis ${e.label}"` : ''}>`;
     s += `<rect x="${x - 14}" y="${y - 13}" width="28" height="26" rx="6" fill="${fill}" stroke="${hl ? 'var(--fg)' : info ? 'var(--casing)' : 'var(--line)'}" stroke-width="${hl ? 3 : 1}" ${info && info.color === 'incolore' ? 'stroke-dasharray="3 2"' : ''}/>`;
     s += `<text x="${x}" y="${y + (info ? -1 : 4.5)}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="${info ? 10.5 : 12}" font-weight="700" fill="${tc}">${e.label}</text>`;
     // Flèche : vers la grille = le rayon est entré ici ; vers l'extérieur = il est ressorti ici ; double = les deux.
@@ -128,7 +128,8 @@ export function legendHtml(hlColor, ext) {
   </div>`;
 }
 // Repères colorés + texte des infobulles, pour une liste de questions (les miennes ou les siennes).
-export function labelData(qs) {
+// traceHint : ajoute aux repères interrogés l'indice « glisse vers la grille pour tracer » (souris seulement).
+export function labelData(qs, { traceHint = false } = {}) {
   const L = {}, tips = {}, pairs = {};
   const pair = (a, b) => { (pairs[a] ??= new Set([a])).add(b); (pairs[b] ??= new Set([b])).add(a); };
   const put = (l, color, role, line) => { const o = (L[l] ??= { color }); o.color = color; o[role] = true; (tips[l] ??= []).push(line); };
@@ -141,6 +142,7 @@ export function labelData(qs) {
     put(q.a.exit, q.a.color, 'out', `entré en <b>${q.entry}</b> → ressorti ici, ${res}`);
     pair(q.entry, q.a.exit);
   }
-  for (const l in tips) tips[l] = `<div class="tip-h">Repère ${l}</div>` + tips[l].map(t => `<div class="tip-l">${t}</div>`).join('');
+  const hint = traceHint ? '<div class="tip-l tip-hint">✎ Glisse d\'ici vers la grille pour tracer le trajet</div>' : '';
+  for (const l in tips) tips[l] = `<div class="tip-h">Repère ${l}</div>` + tips[l].map(t => `<div class="tip-l">${t}</div>`).join('') + hint;
   return { L, tips, pairs };
 }

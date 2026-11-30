@@ -293,7 +293,7 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
         const before = trail.cells.length; extend(c);
         if (trail.cells.length !== before) { S.open = null; render(); }
       } else if (type === 'up' && drag) {
-        if (trail && trail.moved) { suppressUntil = Date.now() + 250; save(); render(); }
+        if (trail && trail.moved) { suppressUntil = Date.now() + 250; if (!prefs.tipTrace) { prefs.tipTrace = true; savePrefs(); } save(); render(); }
         drag = null; trail = null;
       }
     },
@@ -307,6 +307,7 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
         if (a === 'clear-no') { S.confirmClear = false; render(); return true; }
         if (a === 'clear-yes') { S.confirmClear = false; this.clear(); render(); return true; }
         if (a === 'tipok') { prefs.tipSketch = true; savePrefs(); render(); return true; }
+        if (a === 'tracetipok') { prefs.tipTrace = true; savePrefs(); render(); return true; }
         if (a === 'close') { S.open = null; S.erasing = false; S.confirmClear = false; render(); return true; }
         if (a === 'eraser') { S.erasing = !S.erasing; S.open = null; S.confirmClear = false; trail = null; ui.sel = null; render(); return true; }
         if (a === 'undo') { const prev = S.undo.pop(); if (prev) Object.assign(d(), JSON.parse(prev)); return done(), true; }
@@ -420,9 +421,17 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
       return `<g pointer-events="none" opacity=".75"><rect x="${X + 3}" y="${Y + 3}" width="${C - 6}" height="${C - 6}" rx="5" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
         <path d="M${X + C - 15} ${Y + 8}l5 5-8 8h-5v-5z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.3" stroke-linejoin="round"/></g>`;
     },
+    // Astuce unique, à la souris, dès qu'un rayon a répondu et tant qu'aucun tracé n'a été fait : montre le geste sur le vrai rayon.
+    traceTipHtml() {
+      if (prefs.tipTrace || !window.matchMedia?.('(hover: hover) and (pointer: fine)').matches || Object.keys(d().tr).length) return '';
+      const r = lastResult(); if (!r || !r.entry) return '';
+      const out = r.exit ? `ressorti en <b>${r.exit}</b>, ${r.color}` : 'absorbé';
+      return `<div class="tracetip" role="note">✎ <span><b>Astuce</b> : glisse depuis le repère <b>${r.entry}</b> vers la grille pour noter le trajet de ce rayon (${out}).</span><button class="linkbtn" data-sk="tracetipok">Compris</button></div>`;
+    },
     // Encart « Nouveau », affiché tant qu'on ne l'a pas fermé.
     tipHtml() {
-      if (prefs.tipSketch) return '';
+      const trace = this.traceTipHtml();
+      if (prefs.tipSketch) return trace;
       return `<div class="sktip" role="note">
         <div class="skhead"><span class="new">Nouveau</span><b>Prends des notes sur la grille</b><button class="bclose" data-sk="tipok" aria-label="Fermer">${XI}</button></div>
         <ul><li><b>Touche une case</b> pour noter la couleur supposée et si c'est un miroir ╱ ╲, ou la marquer vide. La couleur du dernier résultat est proposée.</li>
@@ -430,7 +439,7 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
         <li><b>Pièces</b> : le premier exemplaire va dans ta solution ; reprends une pièce déjà posée dans la barre pour en poser des copies en pointillés (hypothèses).</li>
         <li>Les cases vides certaines (rayon incolore tout droit, case sondée vide) sont grisées d'office.</li></ul>
         <div class="skfoot"><span>Seules les pièces pleines sont proposées.</span><button class="btn" data-sk="tipok">Compris</button></div>
-      </div>`;
+      </div>` + trace;
     },
   };
 }

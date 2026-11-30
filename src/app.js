@@ -329,7 +329,7 @@ function lastRay() {
   if (!rec) return null;
   const rays = questions().filter(q => q.by === rec.role && q.kind === 'ray' && q.a);
   const q = rays.find(q => q.n === UI.hl) || rays[rays.length - 1];
-  return q ? { n: q.n, color: q.a.color } : null;
+  return q ? { n: q.n, color: q.a.color, entry: q.entry, exit: q.a.exit } : null;
 }
 // Confirmation avant de proposer : bulle accrochée sous le bouton, alignée à droite (en bas d'écran sur mobile).
 function confirmHtml(risk, pencil) {
@@ -408,7 +408,7 @@ function renderGame() {
   const myTurn = st.turn === role && !st.waiting && !st.over;
   const qs = questions(), mine = qs.filter(q => q.by === role), his = qs.filter(q => q.by !== role);
   const n = activeDefs(rec.ext).length, hlQ = qs.find(q => q.n === UI.hl);
-  const myL = labelData(mine), hisL = labelData(his);
+  const myL = labelData(mine, { traceHint: window.matchMedia?.('(hover: hover) and (pointer: fine)').matches }), hisL = labelData(his);
   UI.tips = { opp: myL.tips, mine: hisL.tips }; UI.pairs = { opp: myL.pairs, mine: hisL.pairs };
   const gm = grid(rec.mine), hisRayQs = his.filter(q => q.kind === 'ray');
   const hisRays = hisRayQs.map((q, i, a) => { const r = trace(gm, q.entry); return { pts: r.pts, color: r.color, emph: UI.hl ? q.n === UI.hl : i === a.length - 1 }; });
@@ -425,7 +425,7 @@ function renderGame() {
     </section>
     <section class="panel a-opp ${myTurn ? 'ring' : ''}">
       <div class="phead"><h2>Grille de ${opp()}</h2>${reveal ? '<span class="muted" style="font-size:13px">Sa vraie carte est en pointillés</span>' : '<span class="muted" style="font-size:13px">Flèche vers la grille : entrée du rayon · vers l\'extérieur : sortie</span>'}</div>
-      ${boardSvg({ id: 'opp', aria: `Grille de ${rec.opp}`, marks: rec.marks, labels: myL.L, hlLabels, clickLabels: myTurn && !st.pending && UI.mode === 'ray' && !UI.sel,
+      ${boardSvg({ id: 'opp', aria: `Grille de ${rec.opp}`, marks: rec.marks, labels: myL.L, traceLabels: true, hlLabels, clickLabels: myTurn && !st.pending && UI.mode === 'ray' && !UI.sel,
         ghost: sketch.ghost(UI.hover && UI.hover.b === 'opp' ? UI.hover : null), cellHl: probeHover || sketch.cell(), probes: mine.filter(q => q.kind === 'probe' && q.a).map(q => ({ x: q.x, y: q.y, color: q.a.color })),
         under: reveal ? piecesSvg(reveal, { ghostly: true }) : '', over: sketch.overlay() + `<g class="skhover">${sketch.hoverSvg(UI.mode === 'probe' && myTurn && !st.pending ? null : UI.hover && UI.hover.b === 'opp' ? UI.hover : null)}</g>` }).replace(/^/, `<div class="bwrap ${sketch.erasing() ? 'erasing' : ''}">`) + sketch.bubbleHtml() + '</div>'}
       ${sketch.tipHtml()}${draftBarHtml()}
