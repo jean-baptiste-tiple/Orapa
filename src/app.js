@@ -34,7 +34,7 @@ const saveRec = () => { if (rec) store('eclats-game-' + rec.code, rec); };
 const UI = { sel: null, hover: null, mode: 'ray', hl: null, confirm: false, msg: null, testShot: null, rules: false,
   peers: [], conn: null, revealed: false, copied: false, joinPending: false };
 // Notes et hypothèses (bulle de notes, pièces en hypothèse, trajets, gomme) sur la grille de l'adversaire.
-const sketch = createSketch({ ui: UI, draft: () => rec, save: () => saveRec(), render: () => render(), ext: () => rec?.ext, board: 'opp', prefs, savePrefs, lastResult: () => lastRay(), rayAt: l => rayAt(l), empties: () => knownEmpty(questions().filter(q => q.by === rec.role), rec.ext), allowDraw: () => phase() === 'game' && !(UI.mode === 'probe' && (st => st.turn === rec.role && !st.waiting && !st.over && !st.pending)(derive(rec.log))) });
+const sketch = createSketch({ ui: UI, draft: () => rec, save: () => saveRec(), render: () => render(), ext: () => rec?.ext, board: 'opp', prefs, savePrefs, lastResult: () => lastRay(), empties: () => knownEmpty(questions().filter(q => q.by === rec.role), rec.ext), allowDraw: () => phase() === 'game' && !(UI.mode === 'probe' && (st => st.turn === rec.role && !st.waiting && !st.over && !st.pending)(derive(rec.log))) });
 
 // ---------- Utilitaires ----------
 const $ = s => document.querySelector(s);
@@ -300,7 +300,7 @@ function renderSetup() {
   <div class="setup">
     <section class="panel">
       ${boardSvg({ id: 'setup', aria: 'Ma carte', pieces: rec.mine, bad: new Set([...chk.touching, ...chk.hidden]), ghost: locked ? null : ghostFor(rec.mine, 'setup'), clickLabels: true, rays: test ? [{ pts: test.pts, color: test.color, emph: true }] : [], labels: L })}
-      <p class="hint">${test ? `Essai depuis <b>${UI.testShot}</b> : ${test.exit ? `ressort en <b>${test.exit}</b>, <b>${test.color}</b>` : '<b>absorbé</b>'}. ` : ''}Astuce : clique un repère du bord pour voir le trajet d'un rayon dans ta carte.</p>
+      <p class="hint">${test ? `Essai depuis <b>${UI.testShot}</b> : ${test.exit ? `ressort en <b>${test.exit}</b>, <b>${test.color}</b>` : '<b>absorbé</b>'}. ` : ''}Astuce : clique une coordonnée du bord pour voir le trajet d'un rayon dans ta carte.</p>
     </section>
     <div class="stack">
       <section class="panel"><div class="phead"><h2>Tes pièces</h2></div>${trayHtml(rec.mine, locked)}
@@ -318,11 +318,6 @@ function histItem(s) {
   if (!s.a) return `<li data-n="${s.n}" class="${cls}">${s.kind === 'ray' ? tok(s.entry) : `<span class="cname">Case</span>${tok(cellName(s.x, s.y))}`}<span class="arrow">→</span><span class="muted">en attente ${dots}</span></li>`;
   if (s.kind === 'probe') return `<li data-n="${s.n}" class="${cls}"><span class="cname">Case</span>${tok(cellName(s.x, s.y))}<span class="arrow">→</span>${s.a.color ? sw(s.a.color) : ''}<span class="cname">${s.a.text}</span></li>`;
   return `<li data-n="${s.n}" class="${cls}">${tok(s.entry)}<span class="arrow">→</span>${s.a.exit ? tok(s.a.exit, s.a.color) : tok('✕', 'absorbé')}<span class="cname">${s.a.color}</span></li>`;
-}
-// Couleur du dernier rayon entré ou ressorti par ce repère (un tracé qui en part prend cette couleur).
-function rayAt(label) {
-  const q = (questions().filter(q => q.by === rec.role)).filter(q => q.kind === 'ray' && q.a && (q.entry === label || q.a.exit === label)).pop();
-  return q ? q.a.color : null;
 }
 // Résultat de rayon de référence pour les notes : la question surlignée, sinon la dernière.
 function lastRay() {
@@ -390,7 +385,7 @@ function turnBarHtml(st, myTurn, n) {
     cls = 'turn mine'; ico = UI.mode === 'probe' && !st.pending ? ICON.probe : ICON.ray;
     t1 = st.pending ? `${opp()} a trouvé ta carte ! Dernier tour, ${me()}` : `À toi de jouer, ${me()} !`;
     t2 = st.pending ? `Propose ta solution pour égaliser, ou <button class="linkbtn" data-act="pass">abandonne</button>.`
-      : UI.mode === 'probe' ? 'Clique la case à sonder dans sa grille.' : 'Clique un repère autour de sa grille (1 à 18, A à R) pour envoyer le rayon.';
+      : UI.mode === 'probe' ? 'Clique la case à sonder dans sa grille.' : 'Clique une coordonnée du bord de sa grille (1 à 18, A à R) pour envoyer le rayon.';
   } else if (rec.ai) {
     t1 = st.waiting && st.waiting.by === role ? `Réponse de ${opp()}…` : st.pending ? `Tu as trouvé ! Dernière chance pour ${opp()}…` : `${opp()} réfléchit…`;
     t2 = 'En attendant, tu peux avancer tes notes.';
@@ -452,7 +447,7 @@ function renderRules() {
   d.innerHTML = `<div class="phead"><h2>Règles</h2><button class="ghost" data-act="rules">${ic('x')}Fermer</button></div>
   <p>Chacun cache ses pièces dans une grille de 10 × 8. Le premier qui retrouve exactement la carte de l'autre gagne.</p>
   <h3>À ton tour, une seule action</h3>
-  <ul><li><b>Envoyer un rayon</b> depuis un des 36 repères du bord. Il avance tout droit. Sur une face en biais, il tourne à 90°. Sur une face droite, il fait demi-tour. On te dit où il ressort et sa couleur.</li>
+  <ul><li><b>Envoyer un rayon</b> depuis un des 36 coordonnées du bord. Il avance tout droit. Sur une face en biais, il tourne à 90°. Sur une face droite, il fait demi-tour. On te dit où il ressort et sa couleur.</li>
   <li><b>Sonder une case</b> : on te dit si elle est vide ou la couleur de la pièce.</li>
   <li><b>Proposer ta solution</b> : exacte, tu gagnes ; une seule erreur, tu perds.</li></ul>
   <p>Redemander un rayon déjà envoyé ne coûte rien : la réponse est dans l'historique.</p>
@@ -461,7 +456,7 @@ function renderRules() {
   <ul><li><b>Ma solution</b> : choisis une pièce sous la grille et pose-la. Le premier exemplaire de chaque pièce forme ta solution, celle que tu proposes (compteur « Ma solution 3/5 »).</li>
   <li><b>Hypothèses</b> : reprends dans la barre une pièce déjà posée : tu poses des copies en pointillés, dans le même sens, autant que tu veux. Elles ne sont jamais proposées.</li>
   <li><b>Noter une case</b> : touche une case. Une bulle s'ouvre : la couleur supposée (celle du dernier résultat est proposée), puis occupée ou miroir en biais ╱ ╲, ou « Vide ».</li>
-  <li><b>Tracer un rayon</b> : à la souris, glisse d'une case à l'autre. Le tracé prend la couleur du dernier résultat, ou celle du rayon dont tu pars du repère.</li>
+  <li><b>Tracer un rayon</b> : à la souris, glisse d'une case à l'autre, ou depuis une coordonnée du bord (C, 5…). Le tracé est gris : il note le trajet.</li>
   <li><b>Cases vides certaines</b> : grisées d'office quand un rayon incolore ressort juste en face, ou qu'une case sondée est vide.</li>
   <li><b>Gomme</b> : touche ou glisse sur les cases pour effacer notes, tracés et pièces entières. « Annuler » (ou Ctrl+Z) rattrape le dernier coup ; « Tout effacer » vide tout, après confirmation.</li>
   <li>Au clavier : survole une case et tape X pour la marquer vide ; bulle ouverte, 1 à 3 choisissent la forme.</li></ul>
@@ -472,7 +467,7 @@ function renderRules() {
     return `<span style="width:100%">${sw(a)} ${lab} → <b>${a}</b> · ${sw(b)} + blanc → <b>${b}</b></span>`;
   }).join('')}</div>
   <h3 style="margin-top:16px">Poser sa carte</h3>
-  <ul><li>Les pièces suivent la grille et restent dans le plateau.</li><li>Deux pièces ne se collent pas par une face droite (un coin, ça va).</li><li>Aucune pièce ne doit être cachée derrière les autres : chacune doit être visible en ligne droite depuis au moins un repère du bord (un rayon tiré tout droit la touche en premier, sans rebond).</li></ul>`;
+  <ul><li>Les pièces suivent la grille et restent dans le plateau.</li><li>Deux pièces ne se collent pas par une face droite (un coin, ça va).</li><li>Aucune pièce ne doit être cachée derrière les autres : chacune doit être visible en ligne droite depuis au moins une coordonnée du bord (un rayon tiré tout droit la touche en premier, sans rebond).</li></ul>`;
 }
 
 // ---------- Actions ----------
@@ -552,7 +547,7 @@ document.addEventListener('click', async ev => {
   const md = t.closest('[data-mode]');
   if (md) {
     UI.mode = md.dataset.mode; UI.sel = null; UI.msg = null; render();
-    // Les boutons sont sous la grille : on la ramène à l'écran pour viser la case ou le repère.
+    // Les boutons sont sous la grille : on la ramène à l'écran pour viser la case ou la coordonnée du bord.
     document.querySelector('.a-opp svg')?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     return;
   }
@@ -592,8 +587,8 @@ document.addEventListener('input', ev => {
     if (b) b.disabled = !prefs.name.trim() || (b.dataset.act === 'join' && !rec.gotSettings);
   }
 });
-// Infobulle au survol d'un repère : rappelle les rayons entrés ou ressortis là.
-// Le repère survolé et ceux qui lui sont reliés (l'autre bout de chaque rayon) sont mis en avant, les autres s'estompent.
+// Infobulle au survol d'une coordonnée du bord : rappelle les rayons entrés ou ressortis là.
+// La coordonnée survolée et celles qui lui sont reliés (l'autre bout de chaque rayon) sont mis en avant, les autres s'estompent.
 function hideTip() {
   const t = $('#tip'); if (t) t.hidden = true;
   document.querySelectorAll('svg.board.pairing').forEach(svg => { svg.classList.remove('pairing'); svg.querySelectorAll('.lbl.pair').forEach(g => g.classList.remove('pair')); });

@@ -3,10 +3,9 @@
 //  - l'encre : pièces sûres (draft.hyp), les seules envoyées quand on propose sa solution ;
 //  - le crayon : hypothèses jamais envoyées. Pièces au crayon (draft.pencil) : tout exemplaire en plus de celui de la solution
 //    marques de case (draft.pm["x,y"] = { c: couleur, s: 'dot' | 'S' (╱) | 'B' (╲) }), ✕ « case vide » (draft.marks)
-//    et tracés de rayon (draft.tr["x,y"] = { c: couleur du résultat, k: ['EW', 'NE', …] } : morceaux reliant deux côtés de la case).
+//    et tracés de rayon (draft.tr["x,y"] = { k: ['EW', 'NE', …] } : morceaux reliant deux côtés de la case).
 // Une case se marque par une bulle qui s'ouvre sur la case touchée.
-// Un tracé se dessine en glissant à la souris d'une case à l'autre, dans la couleur du dernier résultat,
-// ou de ce rayon-là quand on part de son repère. Les cases vides certaines (rayon incolore tout droit, case sondée vide) sont grisées d'office.
+// Un tracé se dessine en glissant à la souris d'une case à l'autre, toujours en gris. Les cases vides certaines (rayon incolore tout droit, case sondée vide) sont grisées d'office.
 import { W, H, canPlace, grid, pieceCells, inside, cellName, ENTRY } from './engine.js';
 import { C, M, FILLC, STROKEC, HEX, piecesSvg } from './draw.js';
 
@@ -25,8 +24,8 @@ const OPP = { N: 'S', S: 'N', E: 'W', W: 'E' };
 const ORDER = 'NESW';
 const pair = (a, b) => [a, b].sort((u, v) => ORDER.indexOf(u) - ORDER.indexOf(v)).join('');
 const dirOf = (a, b) => b[0] > a[0] ? 'E' : b[0] < a[0] ? 'W' : b[1] > a[1] ? 'S' : 'N';
-// Couleur d'un tracé : nom de résultat (« violet clair »…) ou, pour les anciens tracés, lettre de pièce.
-const rayFill = c => !c || c === 'U' || c === 'incolore' ? 'var(--fg)' : c === 'W' || c === 'blanc' ? '#a9b4cf' : c.length === 1 ? fillOf(c) : HEX[c] || 'var(--fg)';
+// Tracés toujours gris : ils notent un trajet, pas une couleur.
+const RAY_GRAY = '#7d8597';
 function rayPath(X, Y, k, size) {
   const [a, b] = [k[0], k[1]], P = s => [X + SIDE_PT[s][0] * size, Y + SIDE_PT[s][1] * size];
   const [ax, ay] = P(a), [bx, by] = P(b), cx = X + size / 2, cy = Y + size / 2;
@@ -39,7 +38,7 @@ export function tracesSvg(tr) {
     for (const k of t.k) {
       const d = rayPath(M + x * C, M + y * C, k, C);
       under += `<path d="${d}" fill="none" stroke="var(--board)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>`;
-      over += `<path d="${d}" fill="none" stroke="${rayFill(t.c)}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 3" opacity="${t.c === 'U' || t.c === 'incolore' ? .6 : .95}"/>`;
+      over += `<path d="${d}" fill="none" stroke="${RAY_GRAY}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 3"/>`;
     }
   }
   return `<g pointer-events="none">${under}${over}</g>`;
@@ -73,8 +72,6 @@ export function emptySvg(set) {
   }
   return `<g pointer-events="none">${s}</g>`;
 }
-// Repère du bord pour une case de la marge (x = -1 … W, y = -1 … H).
-const labelAt = (x, y) => y < 0 ? String(x + 1) : x >= W ? String(11 + y) : y >= H ? 'IJKLMNOPQR'[x] : x < 0 ? 'ABCDEFGH'[y] : null;
 
 export function ensureDraft(d) {
   d.hyp ??= []; d.marks ??= []; d.pm ??= {}; d.pencil ??= []; d.tr ??= {};
@@ -109,9 +106,9 @@ const XI = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l
 // save() : sauvegarde · render() : redessin · ext() : pièces bonus actives · board : identifiant de la grille du brouillon
 // allowDraw() : faux quand un toucher de la grille doit servir à autre chose (sonder une case).
 // lastResult() : { n, color } du résultat de rayon de référence (surligné, sinon le dernier), ou null.
-// rayAt(label) : couleur du dernier rayon entré ou sorti par ce repère, ou null · empties() : cases vides certaines.
+// empties() : cases vides certaines.
 // ui.sel.pencil : la pièce en main est une copie en hypothèse (la pièce est déjà dans la solution).
-export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, savePrefs = () => {}, allowDraw = () => true, lastResult = () => null, rayAt = () => null, empties = () => new Set() }) {
+export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, savePrefs = () => {}, allowDraw = () => true, lastResult = () => null, empties = () => new Set() }) {
   // erasing : gomme active (toucher ou glisser efface tout ce qui est sur les cases) · undo : états du brouillon avant chaque coup de gomme
   // seen : numéro du dernier résultat dont on a repris la couleur
   const S = { open: null, color: 'U', shape: 'dot', confirmClear: false, erasing: false, undo: [], seen: null };
@@ -128,7 +125,6 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
     const c = PURE[r.color];
     if (c && colors().includes(c)) S.color = c;
   }
-  const traceColor = () => lastResult()?.color || 'U';
 
   function setMark(x, y, c, s) {
     const dr = d(), k = key(x, y), cur = dr.pm[k];
@@ -144,9 +140,9 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
     const i = dr.marks.indexOf(k); if (i >= 0) dr.marks.splice(i, 1);
   }
   const done = () => { save(); render(); };
-  function addRay(x, y, k, c) {
-    const dr = d(), kk = key(x, y), t = dr.tr[kk] ??= { c, k: [] };
-    t.c = c; if (!t.k.includes(k)) t.k.push(k);
+  function addRay(x, y, k) {
+    const dr = d(), kk = key(x, y), t = dr.tr[kk] ??= { k: [] };
+    if (!t.k.includes(k)) t.k.push(k);
     const i = dr.marks.indexOf(kk); if (i >= 0) dr.marks.splice(i, 1);
   }
   function removeRay(x, y, k) {
@@ -189,10 +185,10 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
     if (inside(...a)) { // la case quittée relie son entrée à la sortie choisie
       const entry = n > 1 ? OPP[dirOf(trail.cells[n - 2], a)] : OPP[dir];
       if (trail.pieces[n - 1]) removeRay(a[0], a[1], trail.pieces[n - 1]);
-      const k = pair(entry, dir); addRay(a[0], a[1], k, trail.color); trail.pieces[n - 1] = k;
+      const k = pair(entry, dir); addRay(a[0], a[1], k); trail.pieces[n - 1] = k;
     }
     trail.cells.push(b);
-    if (inside(...b)) { const k = pair(OPP[dir], dir); addRay(b[0], b[1], k, trail.color); trail.pieces.push(k); }
+    if (inside(...b)) { const k = pair(OPP[dir], dir); addRay(b[0], b[1], k); trail.pieces.push(k); }
     else trail.pieces.push(null);
     trail.moved = true;
   }
@@ -233,8 +229,8 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
       const same = S.open && S.open.x === x && S.open.y === y;
       S.open = same ? null : { x, y };
       if (S.open) { prefs.bubbleUses = (prefs.bubbleUses || 0) + 1; savePrefs(); }
-      const m = dr.pm[key(x, y)], t = dr.tr[key(x, y)];
-      if (m) { S.color = m.c; S.shape = norm(m.s); } else if (t && t.c.length === 1) S.color = t.c;
+      const m = dr.pm[key(x, y)];
+      if (m) { S.color = m.c; S.shape = norm(m.s); }
       render(); return true;
     },
     // Pièce choisie dans la barre du brouillon.
@@ -259,7 +255,7 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
     },
     cell() { return S.open ? [S.open.x, S.open.y] : null; },
     clear() { const dr = d(); dr.hyp = []; dr.marks = []; dr.pm = {}; dr.pencil = []; dr.tr = {}; S.open = null; ui.sel = null; trail = null; save(); },
-    // Glisser à la souris sur la grille : trace un rayon de case en case, dans la couleur du dernier résultat.
+    // Glisser à la souris sur la grille : trace un rayon de case en case (gris).
     // Au doigt, le glissé fait défiler la page ; la gomme marche au doigt comme à la souris.
     pointer(type, ev) {
       if (S.erasing) {
@@ -284,9 +280,7 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
         const svg = ev.target.closest && ev.target.closest(`svg.board[data-board="${board}"]`);
         if (!svg || ui.sel || !allowDraw()) return;
         const c = cellAt(svg, ev); if (!c) return;
-        // Parti d'un repère déjà interrogé : le tracé prend la couleur de ce rayon-là.
-        const lbl = inside(...c) ? null : labelAt(...c);
-        trail = { cells: [c], pieces: [null], moved: false, color: (lbl && rayAt(lbl)) || traceColor() }; drag = { svg };
+        trail = { cells: [c], pieces: [null], moved: false }; drag = { svg };
       } else if (type === 'move' && drag) {
         const svg = document.querySelector(`svg.board[data-board="${board}"]`); // la grille est redessinée à chaque pas
         const c = svg && cellAt(svg, ev); if (!c) return;
@@ -426,7 +420,7 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
       if (prefs.tipTrace || !window.matchMedia?.('(hover: hover) and (pointer: fine)').matches || Object.keys(d().tr).length) return '';
       const r = lastResult(); if (!r || !r.entry) return '';
       const out = r.exit ? `ressorti en <b>${r.exit}</b>, ${r.color}` : 'absorbé';
-      return `<div class="tracetip" role="note">✎ <span><b>Astuce</b> : glisse depuis le repère <b>${r.entry}</b> vers la grille pour noter le trajet de ce rayon (${out}).</span><button class="linkbtn" data-sk="tracetipok">Compris</button></div>`;
+      return `<div class="tracetip" role="note">✎ <span><b>Astuce</b> : glisse depuis la coordonnée <b>${r.entry}</b> du bord vers la grille pour noter le trajet de ce rayon (${out}).</span><button class="linkbtn" data-sk="tracetipok">Compris</button></div>`;
     },
     // Encart « Nouveau », affiché tant qu'on ne l'a pas fermé.
     tipHtml() {
@@ -435,7 +429,7 @@ export function createSketch({ ui, draft, save, render, ext, board, prefs = {}, 
       return `<div class="sktip" role="note">
         <div class="skhead"><span class="new">Nouveau</span><b>Prends des notes sur la grille</b><button class="bclose" data-sk="tipok" aria-label="Fermer">${XI}</button></div>
         <ul><li><b>Touche une case</b> pour noter la couleur supposée et si c'est un miroir ╱ ╲, ou la marquer vide. La couleur du dernier résultat est proposée.</li>
-        <li><b>Glisse à la souris</b> d'une case à l'autre pour tracer un rayon. Pars d'un repère : le tracé prend la couleur de ce rayon.</li>
+        <li><b>Glisse à la souris</b> d'une case à l'autre, ou depuis une coordonnée du bord, pour tracer le trajet d'un rayon.</li>
         <li><b>Pièces</b> : le premier exemplaire va dans ta solution ; reprends une pièce déjà posée dans la barre pour en poser des copies en pointillés (hypothèses).</li>
         <li>Les cases vides certaines (rayon incolore tout droit, case sondée vide) sont grisées d'office.</li></ul>
         <div class="skfoot"><span>Seules les pièces pleines sont proposées.</span><button class="btn" data-sk="tipok">Compris</button></div>

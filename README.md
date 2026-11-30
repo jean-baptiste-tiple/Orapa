@@ -36,7 +36,7 @@ Sur la grille à deviner (duel, IA, salles), trois mots pour trois choses :
 - **Ma solution** : le premier exemplaire de chaque pièce posé sous la grille (compteur « Ma solution 3/5 »), le seul proposé.
 - **Hypothèses** : reprendre dans la barre une pièce déjà posée (marquée « + ») pose des copies en pointillés, dans le même sens ; la copie reste en main pour en poser plusieurs, Échap la lâche. Jamais proposées.
 - **Notes** : toucher une case ouvre une bulle de largeur fixe (couleur, puis occupée ou miroir ╱ ╲, « Vide », « Effacer »). La couleur proposée est celle du dernier résultat (ou de la question surlignée) quand elle désigne une seule pièce.
-- **Tracés** : glisser à la souris d'une case à l'autre dessine un rayon dans la couleur du dernier résultat ; parti d'un repère déjà interrogé, il prend la couleur de ce rayon.
+- **Tracés** : glisser à la souris d'une case à l'autre, ou depuis une coordonnée du bord, dessine le trajet d'un rayon, toujours en gris. Une astuce unique l'indique après la première réponse ; les coordonnées déjà interrogées montrent un curseur crayon.
 - **Cases vides certaines** : grisées d'office (rayon incolore ressorti juste en face, sans pièce transparente en jeu ; case sondée vide).
 - **Couleurs** : la légende surligne le dernier résultat (ou la question surlignée).
 

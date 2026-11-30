@@ -26,7 +26,7 @@ const saveDraft = () => save(tabStore, 'eclats-room-draft-' + code, draft);
 let V = null, offset = 0, missing = false, busy = false;
 const UI = { sel: null, hover: null, mode: 'ray', hl: null, confirm: false, msg: null, rules: false, copied: false, watch: null, joinErr: null };
 // Notes et hypothèses (bulle de notes, pièces en hypothèse, trajets, gomme), comme dans le duel.
-const sketch = createSketch({ ui: UI, draft: () => draft, save: () => saveDraft(), render: () => render(), ext: () => V?.ext, board: 'secret', prefs, savePrefs, lastResult: () => lastRay(), rayAt: l => rayAt(l), empties: () => knownEmpty(myQuestions(), V.ext), allowDraw: () => !!V && V.phase !== 'lobby' && !(UI.mode === 'probe' && myState().canAsk) });
+const sketch = createSketch({ ui: UI, draft: () => draft, save: () => saveDraft(), render: () => render(), ext: () => V?.ext, board: 'secret', prefs, savePrefs, lastResult: () => lastRay(), empties: () => knownEmpty(myQuestions(), V.ext), allowDraw: () => !!V && V.phase !== 'lobby' && !(UI.mode === 'probe' && myState().canAsk) });
 const now = () => Date.now() + offset;
 const P = id => V.players.find(p => p.id === id) || { name: '?', color: '#888', id };
 const nameOf = id => id === me ? 'toi' : esc(P(id).name);
@@ -170,11 +170,6 @@ function confirmHtml(risk, pencil) {
     <div class="row"><button class="btn" data-act="cancel">Pas encore <kbd>Esc</kbd></button><button class="btn danger" data-act="submit">Oui, je propose</button></div>
   </div>`;
 }
-// Couleur du dernier rayon entré ou ressorti par ce repère (un tracé qui en part prend cette couleur).
-function rayAt(label) {
-  const q = (myQuestions()).filter(q => q.kind === 'ray' && q.a && (q.entry === label || q.a.exit === label)).pop();
-  return q ? q.a.color : null;
-}
 // Résultat de rayon de référence pour les notes : la question surlignée, sinon la dernière.
 function lastRay() {
   if (!V || !V.isPlayer) return null;
@@ -260,7 +255,7 @@ function turnHtml() {
     cls = 'turn mine'; ico = s.last ? ICON.solve : UI.mode === 'probe' ? ICON.probe : ICON.ray;
     t1 = s.last ? 'Dernier tour : propose ta solution' : `À toi de jouer, ${esc(P(me).name)} !`;
     t2 = s.last ? `${t.found.map(id => esc(P(id).name)).join(' et ')} a trouvé. Propose ta solution pour l'égaler, ou <button class="linkbtn" data-act="pass">passe</button>.`
-      : UI.mode === 'probe' ? 'Clique la case à sonder.' : 'Clique un repère autour de la grille pour envoyer le rayon. Tout le monde verra la réponse.';
+      : UI.mode === 'probe' ? 'Clique la case à sonder.' : 'Clique une coordonnée du bord (1 à 18, A à R) pour envoyer le rayon. Tout le monde verra la réponse.';
   } else {
     const idle = now() - t.since;
     t1 = `Au tour de ${esc(P(cur).name)}${t.lastRound !== null ? ' (dernier tour)' : ''}`;
@@ -425,12 +420,12 @@ function renderRules() {
   <ul><li><b>Ma solution</b> : choisis une pièce sous la grille et pose-la. Le premier exemplaire de chaque pièce forme ta solution, celle que tu proposes (compteur « Ma solution 3/5 »).</li>
   <li><b>Hypothèses</b> : reprends dans la barre une pièce déjà posée : tu poses des copies en pointillés, dans le même sens, autant que tu veux. Elles ne sont jamais proposées.</li>
   <li><b>Noter une case</b> : touche une case. Une bulle s'ouvre : la couleur supposée (celle du dernier résultat est proposée), puis occupée ou miroir en biais ╱ ╲, ou « Vide ».</li>
-  <li><b>Tracer un rayon</b> : à la souris, glisse d'une case à l'autre. Le tracé prend la couleur du dernier résultat, ou celle du rayon dont tu pars du repère.</li>
+  <li><b>Tracer un rayon</b> : à la souris, glisse d'une case à l'autre, ou depuis une coordonnée du bord (C, 5…). Le tracé est gris : il note le trajet.</li>
   <li><b>Cases vides certaines</b> : grisées d'office quand un rayon incolore ressort juste en face, ou qu'une case sondée est vide.</li>
   <li><b>Gomme</b> : touche ou glisse sur les cases pour effacer notes, tracés et pièces entières. « Annuler » (ou Ctrl+Z) rattrape le dernier coup ; « Tout effacer » vide tout, après confirmation.</li>
   <li>Au clavier : survole une case et tape X pour la marquer vide ; bulle ouverte, 1 à 3 choisissent la forme.</li></ul>
   <h3>Les rayons</h3>
-  <ul><li>Un rayon part d'un des 36 repères du bord et avance tout droit. Face en biais : il tourne à 90°. Face droite : demi-tour.</li>
+  <ul><li>Un rayon part d'un des 36 coordonnées du bord et avance tout droit. Face en biais : il tourne à 90°. Face droite : demi-tour.</li>
   <li>Il prend la couleur de chaque pièce touchée, une fois par couleur. Le blanc éclaircit. La transparente renvoie sans colorer. La noire absorbe.</li>
   <li>Sonder une case : on te dit si elle est vide ou la couleur de la pièce.</li>
   <li>Redemander une question déjà posée ne coûte rien : la réponse est dans l'historique.</li></ul>

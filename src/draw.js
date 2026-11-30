@@ -128,7 +128,7 @@ export function legendHtml(hlColor, ext) {
   </div>`;
 }
 // Repères colorés + texte des infobulles, pour une liste de questions (les miennes ou les siennes).
-// traceHint : ajoute aux repères interrogés l'indice « glisse vers la grille pour tracer » (souris seulement).
+// traceHint : ajoute aux coordonnées interrogées l'indice « glisse vers la grille pour tracer » (souris seulement).
 export function labelData(qs, { traceHint = false } = {}) {
   const L = {}, tips = {}, pairs = {};
   const pair = (a, b) => { (pairs[a] ??= new Set([a])).add(b); (pairs[b] ??= new Set([b])).add(a); };
@@ -143,6 +143,6 @@ export function labelData(qs, { traceHint = false } = {}) {
     pair(q.entry, q.a.exit);
   }
   const hint = traceHint ? '<div class="tip-l tip-hint">✎ Glisse d\'ici vers la grille pour tracer le trajet</div>' : '';
-  for (const l in tips) tips[l] = `<div class="tip-h">Repère ${l}</div>` + tips[l].map(t => `<div class="tip-l">${t}</div>`).join('') + hint;
+  for (const l in tips) tips[l] = `<div class="tip-h">Coordonnée ${l}</div>` + tips[l].map(t => `<div class="tip-l">${t}</div>`).join('') + hint;
   return { L, tips, pairs };
 }
